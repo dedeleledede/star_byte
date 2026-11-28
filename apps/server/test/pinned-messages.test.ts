@@ -23,7 +23,8 @@ async function registerUser(app: Awaited<ReturnType<typeof buildApp>>, username:
     payload: {
       username,
       displayName: username.toUpperCase(),
-      password: "password123"
+      password: "password123",
+      confirmPassword: "password123"
     }
   });
 

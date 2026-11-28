@@ -30,7 +30,8 @@ async function registerUser(
     payload: {
       username,
       displayName: username.toUpperCase(),
-      password: "password123"
+      password: "password123",
+      confirmPassword: "password123"
     }
   });
 
