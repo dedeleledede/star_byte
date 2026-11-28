@@ -28,15 +28,12 @@ import {
 
     createWhisper,
     createTextThread,
-    createRoom,
-    joinRoom,
 
     type Message,
     type MessageSearchFilters,
     type SearchMessage,
     type Thread,
-    type Room,
-    type RoomUser, fetchRooms, fetchRoomUsers, deleteThread, updateRoom, deleteRoom, deleteRoomPass, generateRoomPass, deleteMessage,
+    type RoomUser, fetchRooms, fetchRoomUsers, deleteThread, deleteMessage,
     uploadImage,
     User
 } from "./api";
@@ -45,6 +42,7 @@ import { useThreadDrafts } from "./hooks/useThreadDrafts";
 import { useProfileEditor } from "./hooks/useProfileEditor";
 import { useMentions } from "./hooks/useMentions";
 import { useConversationSelection } from "./hooks/useConversationSelection";
+import { useRoomManagement } from "./hooks/useRoomManagement";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ConversationSidebar } from "./components/ConversationSidebar";
@@ -66,9 +64,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
 
     const [selectedUserProfile, setSelectedUserProfile] = useState<RoomUser | null>(null);
 
-    const [roomName, setRoomName] = useState("");
-    const [joinRoomPass, setJoinRoomPass] = useState("");
-    const [roomOverlayOpen, setRoomOverlayOpen] = useState(false);
     const [searchOpen, setSearchOpen] = useState(false);
     const [searchFilters, setSearchFilters] = useState<MessageSearchFilters>({});
     const [searchContext, setSearchContext] = useState<{ roomId?: string; threadId?: string; label: string } | null>(null);
@@ -77,10 +72,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const [searchThread, setSearchThread] = useState<Thread | null>(null);
     const [roomContextMenu, setRoomContextMenu] = useState<null | { type: "room" | "thread"; id: string; x: number; y: number; }>(null);
     const [messageContextMenu, setMessageContextMenu] = useState<null | { message: Message; x: number; y: number; }>(null);
-    const [roomPassPanelRoomId, setRoomPassPanelRoomId] = useState<string | null>(null);
-    const [copiedRoomPass, setCopiedRoomPass] = useState(false);
-    const [roomIconPanelRoomId, setRoomIconPanelRoomId] = useState<string | null>(null);
-    const [roomIconDraft, setRoomIconDraft] = useState("");
 
     const [newThreadTitle, setNewThreadTitle] = useState("");
     const [roomTooltip, setRoomTooltip] = useState<null | { text: string; x: number; y: number; }>(null);
@@ -127,6 +118,20 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         setSelectedThreadByRoom, setActiveWhisperId,
         activeRoom, threadsQuery, roomThreads, activeThread
     } = useConversationSelection({ rooms, whispers, searchThread, searchTarget });
+    const {
+        roomName, setRoomName, joinRoomPass, setJoinRoomPass,
+        roomOverlayOpen, setRoomOverlayOpen,
+        setRoomPassPanelRoomId, roomPassPanelRoom,
+        copiedRoomPass, setCopiedRoomPass,
+        roomIconPanelRoomId, setRoomIconPanelRoomId,
+        roomIconDraft, setRoomIconDraft,
+        createRoomMutation, joinRoomMutation, generateRoomPassMutation,
+        deleteRoomPassMutation, deleteRoomMutation, updateRoomIconMutation
+    } = useRoomManagement({
+        rooms,
+        onRoomOpened: openRoom,
+        onRoomDeleted: () => setActiveRoomId(null)
+    });
 
     const roomUsersQuery = useQuery({
         queryKey: ["room-users", activeRoom?.id],
@@ -174,7 +179,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         return new Map(entries);
     }, [usersQuery.data]);
 
-    const roomPassPanelRoom = useMemo(() => rooms.find((room) => room.id === roomPassPanelRoomId) ?? null, [rooms, roomPassPanelRoomId]);
 
     useSocket(Boolean(meQuery.data?.user));
     const userId = meQuery.data?.user.id;
@@ -249,48 +253,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         }
     });
 
-    const createRoomMutation = useMutation({
-        mutationFn: async () => {
-            return createRoom({
-                name: roomName
-            });
-        },
-        onSuccess: async (data) => {
-            await queryClient.invalidateQueries({ queryKey: ["rooms"] });
-            openRoom(data.room.id);
-            setRoomName("");
-            setRoomOverlayOpen(false);
-        }
-    });
-
-    const joinRoomMutation = useMutation({
-        mutationFn: async (input: { roomPass: string }) => {
-            return joinRoom(input);
-        },
-        onSuccess: async (data) => {
-            await queryClient.invalidateQueries({ queryKey: ["rooms"] });
-            openRoom(data.room.id);
-            setRoomOverlayOpen(false);
-            setJoinRoomPass("");
-        }
-    });
-
-    const generateRoomPassMutation = useMutation({
-        mutationFn: async (roomId: string) => generateRoomPass(roomId)
-    });
-
-    const deleteRoomPassMutation = useMutation({
-        mutationFn: async (roomId: string) => deleteRoomPass(roomId)
-    });
-
-    const deleteRoomMutation = useMutation({
-        mutationFn: async (roomId: string) => deleteRoom(roomId),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ["rooms"] });
-            setActiveRoomId(null);
-        }
-    });
-
     const deleteThreadMutation = useMutation({
         mutationFn: async (threadId: string) => deleteThread(threadId),
         onSuccess: async (_data, deletedThreadId) => {
@@ -306,14 +268,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
             } else if (sidebarMode === "whispers") {
                 setActiveWhisperId(null);
             }
-        }
-    });
-
-    const updateRoomIconMutation = useMutation({
-        mutationFn: async ({ roomId, iconUrl }: { roomId: string; iconUrl: string | null }) =>
-            updateRoom(roomId, { iconUrl }),
-        onSuccess: async () => {
-            await queryClient.invalidateQueries({ queryKey: ["rooms"] });
         }
     });
 
