@@ -23,15 +23,13 @@ import {
     setToken,
     getToken,
 
-    updateMessage,
-
     createWhisper,
     createTextThread,
 
     type Message,
     type SearchMessage,
     type Thread,
-    type RoomUser, fetchRooms, fetchRoomUsers, deleteThread, deleteMessage,
+    type RoomUser, fetchRooms, fetchRoomUsers, deleteThread,
     uploadImage,
     User
 } from "./api";
@@ -42,6 +40,7 @@ import { useMentions } from "./hooks/useMentions";
 import { useConversationSelection } from "./hooks/useConversationSelection";
 import { useRoomManagement } from "./hooks/useRoomManagement";
 import { useMessageSearch } from "./hooks/useMessageSearch";
+import { useMessageEditing } from "./hooks/useMessageEditing";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ConversationSidebar } from "./components/ConversationSidebar";
@@ -76,8 +75,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const [newThreadTitle, setNewThreadTitle] = useState("");
     const [roomTooltip, setRoomTooltip] = useState<null | { text: string; x: number; y: number; }>(null);
 
-    const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
-    const [editingDraft, setEditingDraft] = useState("");
     const [replyingToMessage, setReplyingToMessage] = useState<Message | null>(null);
 
     const composerRef = useRef<HTMLInputElement | null>(null);
@@ -181,6 +178,11 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         selectedMentionIndex, setSelectedMentionIndex,
         updateMentionState, insertMention, insertMentionAtCursor, resetMentions
     } = useMentions(draft, setDraft, composerRef, threadMembersQuery.data ?? [], threadId);
+    const {
+        editingMessageId, editingDraft, setEditingDraft,
+        startEditingMessage, cancelEditingMessage,
+        updateMessageMutation, deleteMessageMutation
+    } = useMessageEditing(activeThread, messageRefs, () => setMessageContextMenu(null));
 
     function isNearBottom(element: HTMLElement) {
         return element.scrollHeight - element.scrollTop - element.clientHeight < 48;
@@ -260,55 +262,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
             } else if (sidebarMode === "whispers") {
                 setActiveWhisperId(null);
             }
-        }
-    });
-
-    const updateMessageMutation = useMutation({
-        mutationFn: async () => {
-            if (!activeThread || !editingMessageId) {
-                throw new Error("Pick a message first");
-            }
-
-            return updateMessage(activeThread.id, editingMessageId, {
-                body: editingDraft.trim()
-            });
-        },
-        onSuccess: async (data) => {
-            if (!activeThread) return;
-
-            setEditingMessageId(null);
-            setEditingDraft("");
-
-            queryClient.setQueryData(
-                ["messages", activeThread.id],
-                (current: typeof messagesQuery.data | undefined) => {
-                    const list = current ?? [];
-                    return list.map((item) => item.id === data.message.id ? data.message : item);
-                }
-            );
-
-            await queryClient.invalidateQueries({
-                queryKey: ["messages", activeThread.id]
-            });
-        }
-    });
-
-    const deleteMessageMutation = useMutation({
-        mutationFn: async ({ threadId, messageId }: { threadId: string; messageId: string }) => {
-            return deleteMessage(threadId, messageId);
-        },
-        onSuccess: async (_, vars) => {
-            if (!activeThread) return;
-
-            if (editingMessageId === vars.messageId) {
-                cancelEditingMessage();
-            }
-
-            setMessageContextMenu(null);
-
-            await queryClient.invalidateQueries({
-                queryKey: ["messages", activeThread.id]
-            });
         }
     });
 
@@ -487,8 +440,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     ]);
 
     useEffect(() => {
-        setEditingMessageId(null);
-        setEditingDraft("");
         setReplyingToMessage(null);
     }, [activeThread?.id]);
 
@@ -666,18 +617,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         handleChatIdentityClick(userId, username, event.shiftKey);
     }
 
-    function startEditingMessage(message: Message) {
-        setEditingMessageId(message.id);
-        setEditingDraft(message.body);
-
-        requestAnimationFrame(() => {
-            messageRefs.current[message.id]?.scrollIntoView({
-                behavior: "smooth",
-                block: "center"
-            });
-        });
-    }
-
     function startReplyingToMessage(message: Message) {
         setReplyingToMessage(message);
         setMessageContextMenu(null);
@@ -689,11 +628,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
             behavior: "smooth",
             block: "center"
         });
-    }
-
-    function cancelEditingMessage() {
-        setEditingMessageId(null);
-        setEditingDraft("");
     }
 
     async function joinFromRoomPass(roomPass: string) {
