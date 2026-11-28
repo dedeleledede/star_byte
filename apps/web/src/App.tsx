@@ -14,7 +14,6 @@ import {
     fetchUsers,
     fetchMessages,
     fetchWhispers,
-    fetchThreads,
     fetchThreadMembers,
     fetchMentionNotifications,
     searchMessages,
@@ -45,6 +44,7 @@ import { useSocket } from "./hooks/useSocket";
 import { useThreadDrafts } from "./hooks/useThreadDrafts";
 import { useProfileEditor } from "./hooks/useProfileEditor";
 import { useMentions } from "./hooks/useMentions";
+import { useConversationSelection } from "./hooks/useConversationSelection";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ConversationSidebar } from "./components/ConversationSidebar";
@@ -65,7 +65,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const [screen, setScreen] = useState<"thread" | "profile">("thread");
 
     const [selectedUserProfile, setSelectedUserProfile] = useState<RoomUser | null>(null);
-    const [sidebarMode, setSidebarMode] = useState<"threads" | "whispers">("threads");
 
     const [roomName, setRoomName] = useState("");
     const [joinRoomPass, setJoinRoomPass] = useState("");
@@ -121,37 +120,13 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
 
     const rooms = roomsQuery.data ?? [];
 
-    const [activeRoomId, setActiveRoomId] = useState<string | null>(null);
-
-    const [selectedThreadByRoom, setSelectedThreadByRoom] = useState<Record<string, string>>({});
-    const [activeWhisperId, setActiveWhisperId] = useState<string | null>(null);
-
-    const activeRoom = useMemo(() => rooms.find((room) => room.id === activeRoomId) ?? rooms[0] ?? null, [activeRoomId, rooms]);
-
-    const threadsQuery = useQuery({
-        queryKey: ["threads", activeRoomId],
-        queryFn: () => fetchThreads(activeRoomId!).then((data) => data.threads),
-        enabled: Boolean(activeRoomId),
-        refetchInterval: 2000,
-        refetchOnWindowFocus: true
-    });
-
-    const threads = threadsQuery.data ?? [];
-
-    const roomThreads = threadsQuery.data ?? [];
-
     const whispers = whispersQuery.data ?? [];
-
-    const activeRoomThreadId = activeRoom?.id ? selectedThreadByRoom[activeRoom.id] ?? null : null;
-
-    const activeThread = useMemo(() => {
-        if (searchThread && searchTarget?.threadId === searchThread.id) return searchThread;
-        if (sidebarMode === "threads") {
-            return roomThreads.find((thread) => thread.id === activeRoomThreadId) ?? roomThreads[0] ?? null;
-        }
-
-        return whispers.find((thread) => thread.id === activeWhisperId) ?? whispers[0] ?? null;
-    }, [sidebarMode, roomThreads, whispers, activeRoomThreadId, activeWhisperId, searchThread, searchTarget]);
+    const {
+        sidebarMode, setSidebarMode,
+        activeRoomId, setActiveRoomId,
+        setSelectedThreadByRoom, setActiveWhisperId,
+        activeRoom, threadsQuery, roomThreads, activeThread
+    } = useConversationSelection({ rooms, whispers, searchThread, searchTarget });
 
     const roomUsersQuery = useQuery({
         queryKey: ["room-users", activeRoom?.id],
@@ -445,12 +420,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     }, [searchTarget, activeThread?.id, messagesQuery.data]);
 
     useEffect(() => {
-        if (!activeRoomId && rooms.length > 0) {
-            setActiveRoomId(rooms[0].id);
-        }
-    }, [rooms, activeRoomId]);
-
-    useEffect(() => {
         if (!activeThread?.id) return;
 
         markMentionNotificationsRead(activeThread.id)
@@ -570,33 +539,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         rooms, activeRoom, sidebarMode,
         roomThreads, whispers, activeThread
     ]);
-
-    useEffect(() => {
-        if (sidebarMode !== "threads") return;
-        if (!activeRoom?.id) return;
-        if (roomThreads.length === 0) return;
-
-        const current = selectedThreadByRoom[activeRoom.id];
-        const stillExists = current && roomThreads.some((thread) => thread.id === current);
-
-        if (!stillExists) {
-            setSelectedThreadByRoom((prev) => ({
-                ...prev,
-                [activeRoom.id]: roomThreads[0].id
-            }));
-        }
-    }, [sidebarMode, activeRoom?.id, roomThreads, selectedThreadByRoom]);
-
-    useEffect(() => {
-        if (sidebarMode !== "whispers") return;
-        if (whispers.length === 0) return;
-
-        const stillExists = activeWhisperId && whispers.some((thread) => thread.id === activeWhisperId);
-
-        if (!stillExists) {
-            setActiveWhisperId(whispers[0].id);
-        }
-    }, [sidebarMode, whispers, activeWhisperId]);
 
     useEffect(() => {
         setEditingMessageId(null);
