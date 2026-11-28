@@ -18,8 +18,6 @@ import {
     fetchMentionNotifications,
 
     markMentionNotificationsRead,
-    sendMessage,
-
     setToken,
     getToken,
 
@@ -30,7 +28,6 @@ import {
     type SearchMessage,
     type Thread,
     type RoomUser, fetchRooms, fetchRoomUsers, deleteThread,
-    uploadImage,
     User
 } from "./api";
 import { useSocket } from "./hooks/useSocket";
@@ -41,6 +38,7 @@ import { useConversationSelection } from "./hooks/useConversationSelection";
 import { useRoomManagement } from "./hooks/useRoomManagement";
 import { useMessageSearch } from "./hooks/useMessageSearch";
 import { useMessageEditing } from "./hooks/useMessageEditing";
+import { useMessageComposerActions } from "./hooks/useMessageComposerActions";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ConversationSidebar } from "./components/ConversationSidebar";
@@ -75,7 +73,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const [newThreadTitle, setNewThreadTitle] = useState("");
     const [roomTooltip, setRoomTooltip] = useState<null | { text: string; x: number; y: number; }>(null);
 
-    const [replyingToMessage, setReplyingToMessage] = useState<Message | null>(null);
 
     const composerRef = useRef<HTMLInputElement | null>(null);
     const searchInputRef = useRef<HTMLInputElement | null>(null);
@@ -183,6 +180,14 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         startEditingMessage, cancelEditingMessage,
         updateMessageMutation, deleteMessageMutation
     } = useMessageEditing(activeThread, messageRefs, () => setMessageContextMenu(null));
+    const {
+        replyingToMessage, setReplyingToMessage,
+        uploadChatImageMutation, sendMutation,
+        handleSend, startReplyingToMessage
+    } = useMessageComposerActions(
+        activeThread, draft, setDraftForThread, resetMentions, composerRef,
+        () => setMessageContextMenu(null)
+    );
 
     function isNearBottom(element: HTMLElement) {
         return element.scrollHeight - element.scrollTop - element.clientHeight < 48;
@@ -196,41 +201,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
             await queryClient.invalidateQueries({ queryKey: ["whispers"] });
             openWhisper(data.thread.id);
             setSelectedUserProfile(null);
-        }
-    });
-
-    const uploadChatImageMutation = useMutation({
-        mutationFn: ({ file }: { file: File; threadId: string }) => uploadImage(file),
-        onSuccess: (data, variables) => {
-            setDraftForThread(variables.threadId, (current) => current.trim() ? `${current.trim()} ${data.url}` : data.url);
-            if (activeThread?.id === variables.threadId) requestAnimationFrame(() => composerRef.current?.focus());
-        }
-    });
-
-    const sendMutation = useMutation({
-        mutationFn: ({ threadId, body, replyToMessageId }: { threadId: string; body: string; replyToMessageId: string | null }) => {
-            return sendMessage(threadId, { body, replyToMessageId });
-        },
-        onSuccess: async (data, variables) => {
-            setDraftForThread(variables.threadId, (current) => current.trim() === variables.body ? "" : current);
-            if (activeThread?.id === variables.threadId) {
-                resetMentions();
-                if (replyingToMessage?.id === variables.replyToMessageId) setReplyingToMessage(null);
-            }
-
-            queryClient.setQueryData(
-                ["messages", variables.threadId],
-                (current: typeof messagesQuery.data | undefined) => {
-                    const list = current ?? [];
-                    return list.some((message) => message.id === data.message.id)
-                        ? list
-                        : [...list, data.message];
-                }
-            );
-
-            await queryClient.invalidateQueries({
-                queryKey: ["messages", variables.threadId]
-            });
         }
     });
 
@@ -440,10 +410,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     ]);
 
     useEffect(() => {
-        setReplyingToMessage(null);
-    }, [activeThread?.id]);
-
-    useEffect(() => {
         function isEditableTarget(target: EventTarget | null) {
             if (!(target instanceof HTMLElement)) return false;
 
@@ -508,13 +474,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         setToken(null);
         queryClient.clear();
         onLogout();
-    }
-
-    function handleSend(event: SyntheticEvent) {
-        event.preventDefault();
-        if (!activeThread || !draft.trim()) return;
-
-        sendMutation.mutate({ threadId: activeThread.id, body: draft.trim(), replyToMessageId: replyingToMessage?.id ?? null });
     }
 
     function handleProfileSave(event: SyntheticEvent) {
@@ -615,12 +574,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         }
 
         handleChatIdentityClick(userId, username, event.shiftKey);
-    }
-
-    function startReplyingToMessage(message: Message) {
-        setReplyingToMessage(message);
-        setMessageContextMenu(null);
-        requestAnimationFrame(() => composerRef.current?.focus());
     }
 
     function scrollToMessage(messageId: string) {
