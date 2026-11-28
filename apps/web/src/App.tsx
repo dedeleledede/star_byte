@@ -177,9 +177,11 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     } = useMentions(draft, setDraft, composerRef, threadMembersQuery.data ?? [], threadId);
     const {
         editingMessageId, editingDraft, setEditingDraft,
-        startEditingMessage, cancelEditingMessage,
+        startEditingMessage, cancelEditingMessage, saveEdit,
         updateMessageMutation, deleteMessageMutation
-    } = useMessageEditing(activeThread, messageRefs, () => setMessageContextMenu(null));
+    } = useMessageEditing(activeThread, messageRefs, (messageId) => {
+        setMessageContextMenu((current) => current?.message.id === messageId ? null : current);
+    });
     const {
         replyingToMessage, setReplyingToMessage,
         uploadChatImageMutation, sendMutation,
@@ -751,7 +753,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                 editingDraft={editingDraft}
                                 onEditingDraftChange={setEditingDraft}
                                 isSavingEdit={updateMessageMutation.isPending}
-                                onSaveEdit={() => updateMessageMutation.mutate()}
+                                onSaveEdit={saveEdit}
                                 onCancelEdit={cancelEditingMessage}
                                 onScrollToMessage={scrollToMessage}
                                 onReply={startReplyingToMessage}

@@ -5,7 +5,7 @@ import { deleteMessage, updateMessage, type Message, type Thread } from "../api"
 export function useMessageEditing(
     activeThread: Thread | null,
     messageRefs: RefObject<Record<string, HTMLElement | null>>,
-    onDeleted: () => void
+    onDeleted: (messageId: string) => void
 ) {
     const queryClient = useQueryClient();
     const [editingMessageId, setEditingMessageId] = useState<string | null>(null);
@@ -25,28 +25,37 @@ export function useMessageEditing(
     }
 
     const updateMessageMutation = useMutation({
-        mutationFn: async () => {
-            if (!activeThread || !editingMessageId) throw new Error("Pick a message first");
-            return updateMessage(activeThread.id, editingMessageId, { body: editingDraft.trim() });
-        },
-        onSuccess: async (data) => {
-            if (!activeThread) return;
-            cancelEditingMessage();
-            queryClient.setQueryData<Message[]>(["messages", activeThread.id], (current) => {
+        mutationFn: ({ threadId, messageId, body }: { threadId: string; messageId: string; body: string }) =>
+            updateMessage(threadId, messageId, { body }),
+        onSuccess: async (data, variables) => {
+            if (activeThread?.id === variables.threadId && editingMessageId === variables.messageId) {
+                cancelEditingMessage();
+            }
+            queryClient.setQueryData<Message[]>(["messages", variables.threadId], (current) => {
                 const list = current ?? [];
                 return list.map((item) => item.id === data.message.id ? data.message : item);
             });
-            await queryClient.invalidateQueries({ queryKey: ["messages", activeThread.id] });
+            await queryClient.invalidateQueries({ queryKey: ["messages", variables.threadId] });
         }
     });
+
+    function saveEdit() {
+        if (!activeThread || !editingMessageId) return;
+        updateMessageMutation.mutate({
+            threadId: activeThread.id,
+            messageId: editingMessageId,
+            body: editingDraft.trim()
+        });
+    }
 
     const deleteMessageMutation = useMutation({
         mutationFn: ({ threadId, messageId }: { threadId: string; messageId: string }) => deleteMessage(threadId, messageId),
         onSuccess: async (_, variables) => {
-            if (!activeThread) return;
-            if (editingMessageId === variables.messageId) cancelEditingMessage();
-            onDeleted();
-            await queryClient.invalidateQueries({ queryKey: ["messages", activeThread.id] });
+            if (activeThread?.id === variables.threadId && editingMessageId === variables.messageId) {
+                cancelEditingMessage();
+            }
+            onDeleted(variables.messageId);
+            await queryClient.invalidateQueries({ queryKey: ["messages", variables.threadId] });
         }
     });
 
@@ -56,7 +65,7 @@ export function useMessageEditing(
 
     return {
         editingMessageId, editingDraft, setEditingDraft,
-        startEditingMessage, cancelEditingMessage,
+        startEditingMessage, cancelEditingMessage, saveEdit,
         updateMessageMutation, deleteMessageMutation
     };
 }
