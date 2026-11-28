@@ -7,7 +7,7 @@ import {
     type MouseEvent as ReactMouseEvent
 } from "react";
 
-import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import {
     fetchMe,
@@ -16,7 +16,6 @@ import {
     fetchWhispers,
     fetchThreadMembers,
     fetchMentionNotifications,
-    searchMessages,
 
     markMentionNotificationsRead,
     sendMessage,
@@ -30,7 +29,6 @@ import {
     createTextThread,
 
     type Message,
-    type MessageSearchFilters,
     type SearchMessage,
     type Thread,
     type RoomUser, fetchRooms, fetchRoomUsers, deleteThread, deleteMessage,
@@ -43,6 +41,7 @@ import { useProfileEditor } from "./hooks/useProfileEditor";
 import { useMentions } from "./hooks/useMentions";
 import { useConversationSelection } from "./hooks/useConversationSelection";
 import { useRoomManagement } from "./hooks/useRoomManagement";
+import { useMessageSearch } from "./hooks/useMessageSearch";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ConversationSidebar } from "./components/ConversationSidebar";
@@ -64,12 +63,13 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
 
     const [selectedUserProfile, setSelectedUserProfile] = useState<RoomUser | null>(null);
 
-    const [searchOpen, setSearchOpen] = useState(false);
-    const [searchFilters, setSearchFilters] = useState<MessageSearchFilters>({});
-    const [searchContext, setSearchContext] = useState<{ roomId?: string; threadId?: string; label: string } | null>(null);
-    const [submittedSearch, setSubmittedSearch] = useState<MessageSearchFilters | null>(null);
-    const [searchTarget, setSearchTarget] = useState<{ threadId: string; messageId: string } | null>(null);
-    const [searchThread, setSearchThread] = useState<Thread | null>(null);
+    const {
+        searchOpen, setSearchOpen,
+        searchFilters, setSearchFilters,
+        searchContext, submittedSearch, setSubmittedSearch,
+        searchTarget, setSearchTarget, searchThread, setSearchThread,
+        searchQuery, openSearch: openMessageSearch
+    } = useMessageSearch();
     const [roomContextMenu, setRoomContextMenu] = useState<null | { type: "room" | "thread"; id: string; x: number; y: number; }>(null);
     const [messageContextMenu, setMessageContextMenu] = useState<null | { message: Message; x: number; y: number; }>(null);
 
@@ -155,14 +155,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         enabled: Boolean(activeThread?.id),
         refetchInterval: 2000,
         refetchOnWindowFocus: true
-    });
-
-    const searchQuery = useInfiniteQuery({
-        queryKey: ["message-search", submittedSearch],
-        queryFn: ({ pageParam }) => searchMessages(submittedSearch!, pageParam),
-        initialPageParam: 0,
-        getNextPageParam: (lastPage, pages) => lastPage.hasMore ? pages.length * 50 : undefined,
-        enabled: searchOpen && submittedSearch !== null
     });
 
     const mentionNotificationsQuery = useQuery({
@@ -641,14 +633,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     }
 
     function openSearch() {
-        if (!activeThread) return;
-        const context = activeThread.kind === "whisper" || !activeThread.roomId
-            ? { threadId: activeThread.id, label: activeThread.title }
-            : { roomId: activeThread.roomId, label: activeRoom?.name ?? "Room" };
-        setSearchContext(context);
-        setSearchFilters({});
-        setSubmittedSearch(null);
-        setSearchOpen(true);
+        openMessageSearch(activeThread, activeRoom);
     }
 
     function openUserProfileFromId(userId: string) {
