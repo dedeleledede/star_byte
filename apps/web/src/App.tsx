@@ -24,11 +24,13 @@ import {
 
     createWhisper,
     createTextThread,
+    completeRoomOnboarding,
+    updateRoom,
 
     type Message,
     type SearchMessage,
     type Thread,
-    type RoomUser, fetchRooms, fetchRoomUsers, deleteThread,
+    type RoomUser, type RoomOnboardingInput, fetchRooms, fetchRoomUsers, deleteThread,
     User
 } from "./api";
 import { useSocket } from "./hooks/useSocket";
@@ -57,7 +59,7 @@ import { EmojiPicker } from "./components/EmojiPicker";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel";
 import { SavedMessagesPanel } from "./components/SavedMessagesPanel";
 import { SessionsScreen } from "./components/SessionsScreen";
-import { RoomIconPanel, RoomJoinPanel, RoomPassPanel, UserProfilePanel } from "./components/RoomPanels";
+import { RoomIconPanel, RoomJoinPanel, RoomOnboardingEditor, RoomOnboardingPanel, RoomPassPanel, UserProfilePanel } from "./components/RoomPanels";
 
 const IS_TAURI = "__TAURI_INTERNALS__" in window;
 function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void; theme: string; onThemeChange: (theme: string) => void; }) {
@@ -69,6 +71,9 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const [plainText, setPlainText] = useState(() => localStorage.getItem("starbyte.plainText") === "true");
     const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
     const [savedPanelOpen, setSavedPanelOpen] = useState(false);
+    const [roomInfoRoomId, setRoomInfoRoomId] = useState<string | null>(null);
+    const [editingOnboardingRoomId, setEditingOnboardingRoomId] = useState<string | null>(null);
+    const [pendingOnboardingRoomId, setPendingOnboardingRoomId] = useState<string | null>(null);
     const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
     const [reactionPicker, setReactionPicker] = useState<{ messageId: string; anchor: HTMLButtonElement } | null>(null);
 
@@ -126,6 +131,9 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     });
 
     const rooms = roomsQuery.data ?? [];
+    const roomInfoRoom = rooms.find((room) => room.id === roomInfoRoomId);
+    const editingOnboardingRoom = rooms.find((room) => room.id === editingOnboardingRoomId);
+    const pendingOnboardingRoom = rooms.find((room) => room.id === pendingOnboardingRoomId);
 
     const whispers = whispersQuery.data ?? [];
     const {
@@ -246,6 +254,22 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         }
     });
 
+    const updateOnboardingMutation = useMutation({
+        mutationFn: ({ roomId, input }: { roomId: string; input: RoomOnboardingInput }) => updateRoom(roomId, input),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["rooms"] });
+            setEditingOnboardingRoomId(null);
+        }
+    });
+
+    const completeOnboardingMutation = useMutation({
+        mutationFn: (roomId: string) => completeRoomOnboarding(roomId),
+        onSuccess: async () => {
+            await queryClient.invalidateQueries({ queryKey: ["rooms"] });
+            setPendingOnboardingRoomId(null);
+        }
+    });
+
     const deleteThreadMutation = useMutation({
         mutationFn: async (threadId: string) => deleteThread(threadId),
         onSuccess: async (_data, deletedThreadId) => {
@@ -306,6 +330,18 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     }, [activeThread, sidebarMode, threadMembersQuery.data, usersById, roomUsersQuery.data]);
 
     // effects
+
+    useEffect(() => {
+        if (pendingOnboardingRoomId) {
+            if (!rooms.some((room) => room.id === pendingOnboardingRoomId && room.onboardingCompletedAt === null)) {
+                setPendingOnboardingRoomId(null);
+            }
+            return;
+        }
+        const pending = rooms.find((room) => room.onboardingCompletedAt === null &&
+            Boolean(room.description || room.rules || room.welcomeMessage || room.onboardingSteps.length));
+        if (pending) setPendingOnboardingRoomId(pending.id);
+    }, [rooms, pendingOnboardingRoomId]);
 
     useEffect(() => {
         localStorage.setItem("starbyte.lowResourceMode", String(lowResourceMode));
@@ -830,6 +866,9 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                     </p>
                                 </div>
                                 <div className="thread-header-actions">
+                                    {activeThread.roomId && activeRoom?.id === activeThread.roomId &&
+                                        <button className="button pinned-header-button" type="button"
+                                            onClick={() => setRoomInfoRoomId(activeRoom.id)}>Room info</button>}
                                     <button className="button search-compact-button" type="button" onClick={openSearch}>Search</button>
                                     <button className={`button pinned-header-button ${pinnedPanelOpen ? "button-primary" : ""}`}
                                         type="button" onClick={() => setPinnedPanelOpen((value) => !value)}>
@@ -927,6 +966,13 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
             {roomContextMenu && (
                 <RoomContextMenu
                     menu={roomContextMenu}
+                    canEditRoom={rooms.some((room) => room.id === roomContextMenu.id && room.hostUserId === meQuery.data?.user.id)}
+                    onRoomInfo={() => { setRoomInfoRoomId(roomContextMenu.id); setRoomContextMenu(null); }}
+                    onEditRoom={() => {
+                        updateOnboardingMutation.reset();
+                        setEditingOnboardingRoomId(roomContextMenu.id);
+                        setRoomContextMenu(null);
+                    }}
                     onRoomPass={() => {
                         setRoomPassPanelRoomId(roomContextMenu.id);
                         setCopiedRoomPass(false);
@@ -1039,6 +1085,35 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                     }}
                 />
             )}
+
+            {roomInfoRoom && !pendingOnboardingRoom && <RoomOnboardingPanel
+                room={roomInfoRoom}
+                pending={false}
+                completing={false}
+                error={null}
+                onClose={() => setRoomInfoRoomId(null)}
+                onEdit={roomInfoRoom.hostUserId === meQuery.data?.user.id ? () => {
+                    setEditingOnboardingRoomId(roomInfoRoom.id);
+                    setRoomInfoRoomId(null);
+                    updateOnboardingMutation.reset();
+                } : undefined}
+            />}
+
+            {editingOnboardingRoom && <RoomOnboardingEditor key={editingOnboardingRoom.id}
+                room={editingOnboardingRoom}
+                saving={updateOnboardingMutation.isPending}
+                error={updateOnboardingMutation.error}
+                onClose={() => setEditingOnboardingRoomId(null)}
+                onSave={(input) => updateOnboardingMutation.mutate({ roomId: editingOnboardingRoom.id, input })}
+            />}
+
+            {pendingOnboardingRoom && <RoomOnboardingPanel
+                room={pendingOnboardingRoom}
+                pending
+                completing={completeOnboardingMutation.isPending}
+                error={completeOnboardingMutation.error}
+                onContinue={() => completeOnboardingMutation.mutate(pendingOnboardingRoom.id)}
+            />}
 
             {pinnedPanelOpen && activeThread && <PinnedMessagesPanel
                 pins={pinnedMessagesQuery.data ?? []}

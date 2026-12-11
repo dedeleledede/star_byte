@@ -101,6 +101,10 @@ export interface Room {
   id: string;
   name: string;
   description: string;
+  rules: string;
+  welcomeMessage: string;
+  onboardingSteps: string[];
+  onboardingCompletedAt: string | null;
   hostUserId: string;
   createdAt: string;
   roomPass: string | null;
@@ -542,7 +546,7 @@ export function createRoom(input: {
 export function joinRoom(input: {
   roomPass: string;
 }) {
-  return request<{ room: Room }>("/api/rooms/join", {
+  return request<{ room: Room; isNewMember: boolean }>("/api/rooms/join", {
     method: "POST",
     body: JSON.stringify(input)
   });
@@ -576,10 +580,23 @@ export function deleteThread(threadId: string) {
   });
 }
 
-export function updateRoom(roomId: string, input: { iconUrl?: string | null }) {
+export interface RoomOnboardingInput {
+  description: string;
+  rules: string;
+  welcomeMessage: string;
+  onboardingSteps: string[];
+}
+
+export function updateRoom(roomId: string, input: { iconUrl?: string | null } | RoomOnboardingInput) {
   return request<{ ok: true }>(`/api/rooms/${roomId}`, {
     method: "PATCH",
     body: JSON.stringify(input)
+  });
+}
+
+export function completeRoomOnboarding(roomId: string) {
+  return request<{ ok: true }>(`/api/rooms/${encodeURIComponent(roomId)}/onboarding/complete`, {
+    method: "POST"
   });
 }
 

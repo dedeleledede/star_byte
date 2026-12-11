@@ -156,6 +156,10 @@ export function useSocket(enabled: boolean) {
         void queryClient.invalidateQueries({ queryKey: ["thread-members"] });
       }
 
+      if (payload.type === "room.onboarding.updated") {
+        void queryClient.invalidateQueries({ queryKey: ["rooms"] });
+      }
+
       if (payload.type === "user.profile.updated") {
         const data = payload.data as { user: User };
         queryClient.setQueryData<{ user: User }>(

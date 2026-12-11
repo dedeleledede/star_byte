@@ -3,6 +3,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
 import assert from "node:assert/strict";
+import Database from "better-sqlite3";
 import { buildApp } from "../src/app.js";
 
 test("hosts configure onboarding and new members complete it", async () => {
@@ -64,7 +65,58 @@ test("hosts configure onboarding and new members complete it", async () => {
       payload: { roomPass: pass.json().roomPass } });
     assert.equal(rejoined.json().isNewMember, false);
     assert.ok(rejoined.json().room.onboardingCompletedAt);
+
+    const plainRoom = await app.inject({ method: "POST", url: "/api/rooms", headers: headers(host.token),
+      payload: { name: "Plain Room" } });
+    const plainPass = await app.inject({ method: "POST", url: `/api/rooms/${plainRoom.json().room.id}/pass`,
+      headers: headers(host.token) });
+    const plainJoin = await app.inject({ method: "POST", url: "/api/rooms/join", headers: headers(outsider.token),
+      payload: { roomPass: plainPass.json().roomPass } });
+    assert.equal(plainJoin.statusCode, 200, plainJoin.body);
+    assert.ok(plainJoin.json().room.onboardingCompletedAt);
   } finally {
     await app.close();
+  }
+});
+
+test("existing room members stay complete when onboarding columns are added", async () => {
+  process.env.NODE_ENV = "test";
+  const dbPath = join(mkdtempSync(join(tmpdir(), "starbyte-onboarding-upgrade-")), "db.sqlite");
+  process.env.DB_PATH = dbPath;
+  process.env.JWT_SECRET = "test-secret-that-is-long-enough";
+  const first = await buildApp();
+  let token = "";
+  try {
+    const registered = await first.inject({ method: "POST", url: "/api/auth/register", payload: {
+      username: "legacyroomuser", displayName: "Legacy", password: "password123", confirmPassword: "password123"
+    } });
+    token = registered.json().token;
+    first.db.createRoom({ name: "Legacy Room", hostUserId: registered.json().user.id });
+  } finally {
+    await first.close();
+  }
+
+  const legacy = new Database(dbPath);
+  try {
+    legacy.exec(`
+      ALTER TABLE rooms DROP COLUMN rules;
+      ALTER TABLE rooms DROP COLUMN welcome_message;
+      ALTER TABLE rooms DROP COLUMN onboarding_steps;
+      ALTER TABLE room_members DROP COLUMN onboarding_completed_at;
+    `);
+  } finally {
+    legacy.close();
+  }
+
+  const upgraded = await buildApp();
+  try {
+    const rooms = await upgraded.inject({ method: "GET", url: "/api/rooms",
+      headers: { authorization: `Bearer ${token}` } });
+    assert.equal(rooms.statusCode, 200, rooms.body);
+    assert.equal(rooms.json().rooms[0].rules, "");
+    assert.deepEqual(rooms.json().rooms[0].onboardingSteps, []);
+    assert.ok(rooms.json().rooms[0].onboardingCompletedAt);
+  } finally {
+    await upgraded.close();
   }
 });

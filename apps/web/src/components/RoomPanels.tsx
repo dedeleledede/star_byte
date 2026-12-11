@@ -1,4 +1,5 @@
-import type { Room, RoomUser } from "../api";
+import { useState } from "react";
+import type { Room, RoomOnboardingInput, RoomUser } from "../api";
 import { AvatarSquare } from "./Avatars";
 
 interface RoomJoinPanelProps {
@@ -109,6 +110,95 @@ export function RoomIconPanel({ draft, onDraftChange, onClose, onSave, onRemove 
             </div>
         </div>
     );
+}
+
+export function RoomOnboardingPanel({ room, pending, completing, error, onClose, onContinue, onEdit }: {
+    room: Room;
+    pending: boolean;
+    completing: boolean;
+    error: Error | null;
+    onClose?: () => void;
+    onContinue?: () => void;
+    onEdit?: () => void;
+}) {
+    return <div className="overlay-backdrop" onClick={() => { if (!pending) onClose?.(); }}>
+        <div className="overlay-panel room-overlay room-onboarding-panel" role="dialog" aria-modal="true"
+            aria-label={`${room.name} room information`} onClick={(event) => event.stopPropagation()}>
+            <div className="room-overlay-header">
+                <strong>{pending ? `Welcome to ${room.name}` : room.name}</strong>
+                {!pending && <button className="button" type="button" onClick={onClose}>Close</button>}
+            </div>
+            {room.welcomeMessage && <section className="onboarding-section">
+                <h3>Welcome</h3><p>{room.welcomeMessage}</p>
+            </section>}
+            {room.description && <section className="onboarding-section">
+                <h3>About this room</h3><p>{room.description}</p>
+            </section>}
+            {room.rules && <section className="onboarding-section">
+                <h3>Rules</h3><p>{room.rules}</p>
+            </section>}
+            {room.onboardingSteps.length > 0 && <section className="onboarding-section">
+                <h3>Getting started</h3>
+                <ol>{room.onboardingSteps.map((step, index) => <li key={index}>{step}</li>)}</ol>
+            </section>}
+            {!room.welcomeMessage && !room.description && !room.rules && room.onboardingSteps.length === 0 &&
+                <p className="muted">No room information has been added yet.</p>}
+            {error && <p className="error">{error.message}</p>}
+            <div className="profile-actions">
+                {pending && <button className="button button-primary" type="button" disabled={completing} onClick={onContinue}>
+                    {completing ? "Continuing..." : "Continue to room"}
+                </button>}
+                {!pending && onEdit && <button className="button" type="button" onClick={onEdit}>Edit onboarding</button>}
+            </div>
+        </div>
+    </div>;
+}
+
+export function RoomOnboardingEditor({ room, saving, error, onClose, onSave }: {
+    room: Room;
+    saving: boolean;
+    error: Error | null;
+    onClose: () => void;
+    onSave: (input: RoomOnboardingInput) => void;
+}) {
+    const [description, setDescription] = useState(room.description);
+    const [rules, setRules] = useState(room.rules);
+    const [welcomeMessage, setWelcomeMessage] = useState(room.welcomeMessage);
+    const [steps, setSteps] = useState(room.onboardingSteps);
+    return <div className="overlay-backdrop" onClick={onClose}>
+        <div className="overlay-panel room-overlay room-onboarding-panel" role="dialog" aria-modal="true"
+            aria-label={`Edit ${room.name} onboarding`} onClick={(event) => event.stopPropagation()}>
+            <div className="room-overlay-header">
+                <strong>Edit {room.name} onboarding</strong>
+                <button className="button" type="button" onClick={onClose}>Close</button>
+            </div>
+            <label className="stack"><span>Description</span>
+                <textarea value={description} maxLength={500} rows={2} onChange={(event) => setDescription(event.target.value)} />
+            </label>
+            <label className="stack"><span>Welcome message</span>
+                <textarea value={welcomeMessage} maxLength={1000} rows={3} onChange={(event) => setWelcomeMessage(event.target.value)} />
+            </label>
+            <label className="stack"><span>Rules</span>
+                <textarea value={rules} maxLength={4000} rows={4} onChange={(event) => setRules(event.target.value)} />
+            </label>
+            <div className="stack">
+                <strong>Optional steps</strong>
+                {steps.map((step, index) => <div className="onboarding-step-edit" key={index}>
+                    <input aria-label={`Step ${index + 1}`} maxLength={200} value={step}
+                        onChange={(event) => setSteps((current) => current.map((item, itemIndex) => itemIndex === index ? event.target.value : item))} />
+                    <button type="button" className="button" aria-label={`Remove step ${index + 1}`}
+                        onClick={() => setSteps((current) => current.filter((_, itemIndex) => itemIndex !== index))}>Remove</button>
+                </div>)}
+                {steps.length < 8 && <button type="button" className="button" onClick={() => setSteps((current) => [...current, ""])}>Add step</button>}
+            </div>
+            {error && <p className="error">{error.message}</p>}
+            <button type="button" className="button button-primary" disabled={saving}
+                onClick={() => onSave({ description: description.trim(), rules: rules.trim(),
+                    welcomeMessage: welcomeMessage.trim(), onboardingSteps: steps.map((step) => step.trim()).filter(Boolean) })}>
+                {saving ? "Saving..." : "Save onboarding"}
+            </button>
+        </div>
+    </div>;
 }
 
 interface UserProfilePanelProps {

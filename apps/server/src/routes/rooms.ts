@@ -190,6 +190,10 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
             welcomeMessage: body.data.welcomeMessage?.trim(),
             onboardingSteps: body.data.onboardingSteps
         });
+        if (body.data.description !== undefined || body.data.rules !== undefined ||
+            body.data.welcomeMessage !== undefined || body.data.onboardingSteps !== undefined) {
+            emitToRoomMembers(app, room.id, "room.onboarding.updated", { roomId: room.id });
+        }
 
         return { ok: true as const };
     });

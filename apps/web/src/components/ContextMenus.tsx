@@ -10,20 +10,25 @@ export interface RoomMenuState {
 
 interface RoomContextMenuProps {
     menu: RoomMenuState;
+    onRoomInfo: () => void;
+    onEditRoom: () => void;
+    canEditRoom: boolean;
     onRoomPass: () => void;
     onRoomIcon: () => void;
     onDeleteRoom: () => void;
     onDeleteThread: () => void;
 }
 
-export function RoomContextMenu({ menu, onRoomPass, onRoomIcon, onDeleteRoom, onDeleteThread }: RoomContextMenuProps) {
+export function RoomContextMenu({ menu, onRoomInfo, onEditRoom, canEditRoom, onRoomPass, onRoomIcon, onDeleteRoom, onDeleteThread }: RoomContextMenuProps) {
     return (
         <div className="context-menu" style={{ left: menu.x, top: menu.y }}>
             {menu.type === "room" ? (
                 <>
-                    <button type="button" className="context-menu-item" onClick={onRoomPass}>Room Pass</button>
-                    <button type="button" className="context-menu-item" onClick={onRoomIcon}>Change Room Icon</button>
-                    <button type="button" className="context-menu-item context-menu-item-danger" onClick={onDeleteRoom}>Delete Room</button>
+                    <button type="button" className="context-menu-item" onClick={onRoomInfo}>Room Info</button>
+                    {canEditRoom && <button type="button" className="context-menu-item" onClick={onEditRoom}>Edit Onboarding</button>}
+                    {canEditRoom && <button type="button" className="context-menu-item" onClick={onRoomPass}>Room Pass</button>}
+                    {canEditRoom && <button type="button" className="context-menu-item" onClick={onRoomIcon}>Change Room Icon</button>}
+                    {canEditRoom && <button type="button" className="context-menu-item context-menu-item-danger" onClick={onDeleteRoom}>Delete Room</button>}
                 </>
             ) : (
                 <button type="button" className="context-menu-item context-menu-item-danger" onClick={onDeleteThread}>Delete Thread</button>
