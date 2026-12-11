@@ -116,10 +116,20 @@ export interface RoomRecord {
   name: string;
   slug: string | null;
   description: string;
+  rules: string;
+  welcomeMessage: string;
+  onboardingSteps: string[];
+  onboardingCompletedAt: string | null;
   hostUserId: string;
   roomPass: string | null;
   iconUrl: string | null;
   createdAt: string;
+}
+
+type RoomRow = Omit<RoomRecord, "onboardingSteps"> & { onboardingSteps: string };
+
+function decodeRoom(row: RoomRow): RoomRecord {
+  return { ...row, onboardingSteps: JSON.parse(row.onboardingSteps) as string[] };
 }
 
 export interface SessionRecord {
@@ -246,6 +256,9 @@ export class DatabaseService {
        name TEXT NOT NULL,
        slug TEXT UNIQUE,
        description TEXT NOT NULL DEFAULT '',
+       rules TEXT NOT NULL DEFAULT '',
+       welcome_message TEXT NOT NULL DEFAULT '',
+       onboarding_steps TEXT NOT NULL DEFAULT '[]',
        host_user_id TEXT NOT NULL,
        room_pass_hash TEXT NOT NULL,
        created_at TEXT NOT NULL,
@@ -256,6 +269,7 @@ export class DatabaseService {
         room_id TEXT NOT NULL,
         user_id TEXT NOT NULL,
         role TEXT NOT NULL DEFAULT 'member',
+        onboarding_completed_at TEXT,
         PRIMARY KEY (room_id, user_id),
         FOREIGN KEY (room_id) REFERENCES rooms(id) ON DELETE CASCADE,
         FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE
@@ -334,6 +348,15 @@ export class DatabaseService {
 
       if (!names.has("icon_url")) {
         this.db.exec("ALTER TABLE rooms ADD COLUMN icon_url TEXT");
+      }
+      if (!names.has("rules")) this.db.exec("ALTER TABLE rooms ADD COLUMN rules TEXT NOT NULL DEFAULT ''");
+      if (!names.has("welcome_message")) this.db.exec("ALTER TABLE rooms ADD COLUMN welcome_message TEXT NOT NULL DEFAULT ''");
+      if (!names.has("onboarding_steps")) this.db.exec("ALTER TABLE rooms ADD COLUMN onboarding_steps TEXT NOT NULL DEFAULT '[]'");
+
+      const memberColumns = this.db.prepare("PRAGMA table_info(room_members)").all() as Array<{ name: string }>;
+      if (!memberColumns.some((column) => column.name === "onboarding_completed_at")) {
+        this.db.exec("ALTER TABLE room_members ADD COLUMN onboarding_completed_at TEXT");
+        this.db.prepare("UPDATE room_members SET onboarding_completed_at = ?").run(new Date().toISOString());
       }
 
       this.db.exec(`
@@ -440,35 +463,69 @@ export class DatabaseService {
   }
 
   getRoomById(roomId: string) {
-    return this.db.prepare(`
+    const row = this.db.prepare(`
       SELECT
         id,
         name,
         slug,
         description,
+        rules,
+        welcome_message as welcomeMessage,
+        onboarding_steps as onboardingSteps,
+        NULL as onboardingCompletedAt,
         host_user_id as hostUserId,
         room_pass as roomPass,
         icon_url as iconUrl,
         created_at as createdAt
       FROM rooms
       WHERE id = ?
-    `).get(roomId) as RoomRecord | undefined;
+    `).get(roomId) as RoomRow | undefined;
+    return row ? decodeRoom(row) : undefined;
   }
 
   findRoomByRoomPass(roomPass: string) {
-    return this.db.prepare(`
+    const row = this.db.prepare(`
     SELECT
       id,
       name,
       slug,
       description,
+      rules,
+      welcome_message as welcomeMessage,
+      onboarding_steps as onboardingSteps,
+      NULL as onboardingCompletedAt,
       host_user_id as hostUserId,
       room_pass as roomPass,
       icon_url as iconUrl,
       created_at as createdAt
     FROM rooms
     WHERE room_pass = ?
-  `).get(roomPass) as RoomRecord | undefined;
+  `).get(roomPass) as RoomRow | undefined;
+    return row ? decodeRoom(row) : undefined;
+  }
+
+  updateRoomOnboarding(roomId: string, input: { description?: string; rules?: string; welcomeMessage?: string; onboardingSteps?: string[] }) {
+    this.db.prepare(`
+      UPDATE rooms SET
+        description = COALESCE(@description, description),
+        rules = COALESCE(@rules, rules),
+        welcome_message = COALESCE(@welcomeMessage, welcome_message),
+        onboarding_steps = COALESCE(@onboardingSteps, onboarding_steps)
+      WHERE id = @roomId
+    `).run({
+      roomId,
+      description: input.description ?? null,
+      rules: input.rules ?? null,
+      welcomeMessage: input.welcomeMessage ?? null,
+      onboardingSteps: input.onboardingSteps ? JSON.stringify(input.onboardingSteps) : null
+    });
+  }
+
+  completeRoomOnboarding(roomId: string, userId: string) {
+    return this.db.prepare(`
+      UPDATE room_members SET onboarding_completed_at = COALESCE(onboarding_completed_at, ?)
+      WHERE room_id = ? AND user_id = ?
+    `).run(new Date().toISOString(), roomId, userId).changes > 0;
   }
 
   setRoomPass(roomId: string, roomPass: string | null) {
@@ -1084,6 +1141,10 @@ export class DatabaseService {
       name: input.name,
       slug: input.slug ?? null,
       description: input.description ?? "",
+      rules: "",
+      welcomeMessage: "",
+      onboardingSteps: [],
+      onboardingCompletedAt: null,
       hostUserId: input.hostUserId,
       roomPass: null,
       iconUrl: null,
@@ -1097,17 +1158,9 @@ export class DatabaseService {
     `).run(room);
 
     this.addMemberToRoom(room.id, room.hostUserId, "host");
+    this.completeRoomOnboarding(room.id, room.hostUserId);
 
-    return {
-      id: room.id,
-      name: room.name,
-      slug: room.slug,
-      description: room.description,
-      hostUserId: room.hostUserId,
-      roomPass: room.roomPass,
-      iconUrl: room.iconUrl,
-      createdAt: room.createdAt
-    } satisfies RoomRecord;
+    return { ...this.getRoomById(room.id)!, onboardingCompletedAt: new Date().toISOString() } satisfies RoomRecord;
   }
 
   addMemberToRoom(roomId: string, userId: string, role: string) {
@@ -1130,12 +1183,16 @@ export class DatabaseService {
   }
 
   listRoomsForUser(userId: string) {
-    return this.db.prepare(`
+    const rows = this.db.prepare(`
       SELECT
         r.id,
         r.name,
         r.slug,
         r.description,
+        r.rules,
+        r.welcome_message as welcomeMessage,
+        r.onboarding_steps as onboardingSteps,
+        rm.onboarding_completed_at as onboardingCompletedAt,
         r.host_user_id as hostUserId,
         r.room_pass as roomPass,
         r.icon_url as iconUrl,
@@ -1144,7 +1201,8 @@ export class DatabaseService {
              INNER JOIN room_members rm ON rm.room_id = r.id
       WHERE rm.user_id = ?
       ORDER BY r.name COLLATE NOCASE ASC
-    `).all(userId) as RoomRecord[];
+    `).all(userId) as RoomRow[];
+    return rows.map(decodeRoom);
   }
 
   listUsersForRoom(roomId: string) {
