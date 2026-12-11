@@ -116,19 +116,19 @@ export function ConversationSidebar({
                               </select>
                           </label>
 
-                          <fieldset className="display-preferences">
-                              <legend>Display</legend>
-                              <label className="display-preference">
-                                  <input type="checkbox" checked={plainText}
-                                      onChange={(event) => onPlainTextChange(event.target.checked)} />
-                                  <span><strong>Text mode</strong><small>Show messages as plain text</small></span>
-                              </label>
-                              <label className="display-preference">
-                                  <input type="checkbox" checked={lowResourceMode}
-                                      onChange={(event) => onLowResourceModeChange(event.target.checked)} />
-                                  <span><strong>Low resource mode</strong><small>Reduce visual effects and media</small></span>
-                              </label>
-                          </fieldset>
+                          <div className="display-preferences" role="group" aria-label="Display preferences">
+                              <span className="display-preferences-title">Display</span>
+                              <button type="button" className="display-preference" aria-pressed={plainText}
+                                  onClick={() => onPlainTextChange(!plainText)}>
+                                  <span className="display-preference-copy"><strong>Text mode</strong><small>Plain message layout</small></span>
+                                  <span className="display-preference-state">{plainText ? "On" : "Off"}</span>
+                              </button>
+                              <button type="button" className="display-preference" aria-pressed={lowResourceMode}
+                                  onClick={() => onLowResourceModeChange(!lowResourceMode)}>
+                                  <span className="display-preference-copy"><strong>Low resource</strong><small>Less media and motion</small></span>
+                                  <span className="display-preference-state">{lowResourceMode ? "On" : "Off"}</span>
+                              </button>
+                          </div>
 
                           <button
                               className="button"
