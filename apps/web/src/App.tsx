@@ -47,7 +47,7 @@ import { ConversationSidebar } from "./components/ConversationSidebar";
 import { AuthScreen } from "./components/AuthScreen";
 import { SearchOverlay } from "./components/SearchOverlay";
 import { RoomUsersPanel } from "./components/RoomUsersPanel";
-import { MessageContextMenu, RoomContextMenu } from "./components/ContextMenus";
+import { MessageContextMenu, RoomContextMenu, type MessageMenuState } from "./components/ContextMenus";
 import { DesktopFrame } from "./components/DesktopFrame";
 import { MessageTimeline } from "./components/MessageTimeline";
 import { LowResourceContext } from "./components/Avatars";
@@ -79,7 +79,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         searchQuery, openSearch: openMessageSearch
     } = useMessageSearch();
     const [roomContextMenu, setRoomContextMenu] = useState<null | { type: "room" | "thread"; id: string; x: number; y: number; }>(null);
-    const [messageContextMenu, setMessageContextMenu] = useState<null | { message: Message; x: number; y: number; }>(null);
+    const [messageContextMenu, setMessageContextMenu] = useState<MessageMenuState | null>(null);
 
     const [newThreadTitle, setNewThreadTitle] = useState("");
     const [roomTooltip, setRoomTooltip] = useState<null | { text: string; x: number; y: number; }>(null);
@@ -840,9 +840,10 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                 onSaveEdit={saveEdit}
                                 onCancelEdit={cancelEditingMessage}
                                 onScrollToMessage={scrollToMessage}
-                                onReply={startReplyingToMessage}
-                                onEdit={startEditingMessage}
                                 onContextMenu={setMessageContextMenu}
+                                onOpenMoreMenu={(menu) => setMessageContextMenu((current) =>
+                                    current?.message.id === menu.message.id ? null : menu)}
+                                openMenuMessageId={messageContextMenu?.message.id ?? null}
                                 onChatIdentityClick={handleChatIdentityClick}
                                 onAuthorMouseUp={handleAuthorMouseUp}
                                 validMentionUsernames={validMentionUsernames}
@@ -850,9 +851,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                 plainText={plainText}
                                 lowResourceMode={lowResourceMode}
                                 pinnedMessageIds={pinnedMessageIds}
-                                canPin={canPin}
-                                pinPending={pinMessageMutation.isPending || unpinMessageMutation.isPending}
-                                onTogglePin={togglePin}
                                 reactionCounts={reactionCounts}
                                 onToggleReaction={toggleReaction}
                                 onOpenReactionPicker={(messageId, anchor) => setReactionPicker({ messageId, anchor })}
@@ -953,6 +951,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                             messageId: messageContextMenu.message.id
                         });
                     }}
+                    onClose={() => setMessageContextMenu(null)}
                 />
             )}
 

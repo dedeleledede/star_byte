@@ -1065,6 +1065,9 @@ strong {
   position: fixed;
   z-index: 80;
   min-width: 180px;
+  max-width: calc(100vw - 16px);
+  max-height: calc(100vh - 16px);
+  overflow-y: auto;
   display: grid;
   gap: 4px;
   padding: 6px;
@@ -1084,6 +1087,11 @@ strong {
 .context-menu-item:hover {
   background: var(--panel-3);
   border-color: var(--border-strong);
+}
+
+.context-menu-item:focus-visible {
+  outline: 2px solid var(--input-focus);
+  outline-offset: -2px;
 }
 
 .context-menu-item-danger {
@@ -1414,6 +1422,13 @@ strong {
   background: var(--panel-3);
   border-color: var(--border-strong);
   color: var(--text);
+}
+
+.message-more-action {
+  min-width: 30px;
+  text-align: center;
+  font-weight: 700;
+  letter-spacing: 0.1em;
 }
 
 .message-inline-actions-visible {
