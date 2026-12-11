@@ -1,4 +1,7 @@
+import { createContext, useContext } from "react";
 import { mediaUrl, type Room } from "../api";
+
+export const LowResourceContext = createContext(false);
 
 function avatarInitial(name?: string) {
     return (name?.trim()?.charAt(0) || "?").toUpperCase();
@@ -8,8 +11,10 @@ export function AvatarSquare({displayName, avatarUrl, size = "sm"}: {
     displayName: string;
     avatarUrl?: string | null;
     size?: "sm" | "lg";
-}) {return (<div className={`avatar-square avatar-square-${size}`}>
-            {avatarUrl ? (
+}) {
+    const lowResourceMode = useContext(LowResourceContext);
+    return (<div className={`avatar-square avatar-square-${size}`}>
+            {avatarUrl && !lowResourceMode ? (
                 <img src={mediaUrl(avatarUrl)} alt={displayName} className="avatar-image" />
             ) : (
                 <span className="avatar-fallback">{avatarInitial(displayName)}</span>
@@ -24,9 +29,10 @@ function roomInitials(name: string) {
 }
 
 export function RoomAvatar({ room }: { room: Room }) {
+    const lowResourceMode = useContext(LowResourceContext);
     return (
         <div className="avatar-square avatar-square-lg room-avatar">
-            {room.iconUrl ? (
+            {room.iconUrl && !lowResourceMode ? (
                 <img src={room.iconUrl} alt={room.name} className="avatar-image" />
             ) : (
                 <span className="avatar-fallback">{roomInitials(room.name)}</span>

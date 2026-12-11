@@ -50,6 +50,7 @@ import { RoomUsersPanel } from "./components/RoomUsersPanel";
 import { MessageContextMenu, RoomContextMenu } from "./components/ContextMenus";
 import { DesktopFrame } from "./components/DesktopFrame";
 import { MessageTimeline } from "./components/MessageTimeline";
+import { LowResourceContext } from "./components/Avatars";
 import { MessageComposer } from "./components/MessageComposer";
 import { EmojiPicker } from "./components/EmojiPicker";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel";
@@ -62,8 +63,8 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
 
     const [accountMenuOpen, setAccountMenuOpen] = useState(false);
     const [screen, setScreen] = useState<"thread" | "profile" | "sessions">("thread");
-    const [lowResourceMode, setLowResourceMode] = useState(false);
-    const [plainText, setPlainText] = useState(false);
+    const [lowResourceMode, setLowResourceMode] = useState(() => localStorage.getItem("starbyte.lowResourceMode") === "true");
+    const [plainText, setPlainText] = useState(() => localStorage.getItem("starbyte.plainText") === "true");
     const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
     const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
     const [reactionPicker, setReactionPicker] = useState<{ messageId: string; anchor: HTMLButtonElement } | null>(null);
@@ -300,6 +301,11 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     }, [activeThread, sidebarMode, threadMembersQuery.data, usersById, roomUsersQuery.data]);
 
     // effects
+
+    useEffect(() => {
+        localStorage.setItem("starbyte.lowResourceMode", String(lowResourceMode));
+        localStorage.setItem("starbyte.plainText", String(plainText));
+    }, [lowResourceMode, plainText]);
 
     useEffect(() => {
     const element = messagesRef.current;
@@ -652,7 +658,8 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     }
 
     return (
-        <div className={`shell shell-rooms ${lowResourceMode ? "low-resource-mode" : ""}`}>
+        <LowResourceContext.Provider value={lowResourceMode}>
+        <div className={`shell shell-rooms ${lowResourceMode ? "low-resource-mode" : ""} ${plainText ? "text-mode" : ""}`}>
             {roomOverlayOpen && (
                 <RoomJoinPanel
                     roomName={roomName}
@@ -701,6 +708,10 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                 user={meQuery.data?.user}
                 theme={theme}
                 onThemeChange={onThemeChange}
+                plainText={plainText}
+                onPlainTextChange={setPlainText}
+                lowResourceMode={lowResourceMode}
+                onLowResourceModeChange={setLowResourceMode}
                 accountMenuOpen={accountMenuOpen}
                 onToggleAccountMenu={() => setAccountMenuOpen((value) => !value)}
                 onEditProfile={() => { setScreen("profile"); setAccountMenuOpen(false); }}
@@ -837,6 +848,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                 validMentionUsernames={validMentionUsernames}
                                 onJoinRoomPass={joinFromRoomPass}
                                 plainText={plainText}
+                                lowResourceMode={lowResourceMode}
                                 pinnedMessageIds={pinnedMessageIds}
                                 canPin={canPin}
                                 pinPending={pinMessageMutation.isPending || unpinMessageMutation.isPending}
@@ -869,10 +881,6 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                 onCancelUpload={cancelChatUpload}
                                 emojiButtonRef={emojiButtonRef}
                                 onToggleEmojiPicker={() => setEmojiPickerOpen((value) => !value)}
-                                plainText={plainText}
-                                onTogglePlainText={() => setPlainText((value) => !value)}
-                                lowResourceMode={lowResourceMode}
-                                onToggleLowResourceMode={() => setLowResourceMode((value) => !value)}
                             />
                         </>
                     )}
@@ -1018,11 +1026,12 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
             <EmojiPicker isOpen={emojiPickerOpen} onClose={() => setEmojiPickerOpen(false)}
                 onEmojiSelect={insertEmoji} anchorElement={emojiButtonRef.current} />
             <EmojiPicker isOpen={Boolean(reactionPicker)} onClose={() => setReactionPicker(null)}
-                onEmojiSelect={(emoji) => { if (reactionPicker) toggleReaction(reactionPicker.messageId, emoji); }}
+                onEmojiSelect={(emoji) => { if (reactionPicker) toggleReaction(reactionPicker.messageId, emoji); setReactionPicker(null); }}
                 anchorElement={reactionPicker?.anchor ?? null} />
 
             {!IS_TAURI && <PwaPrompt />}
         </div>
+        </LowResourceContext.Provider>
     );
 }
 

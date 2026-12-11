@@ -365,6 +365,35 @@ strong {
   border-top: 1px solid var(--border);
 }
 
+.display-preferences {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 8px;
+  border: 1px solid var(--border);
+}
+
+.display-preferences legend {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.display-preference {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  cursor: pointer;
+}
+
+.display-preference span {
+  display: grid;
+  gap: 2px;
+}
+
+.display-preference small {
+  color: var(--muted);
+}
+
 .desktop-updater {
   display: grid;
   gap: 8px;
@@ -470,6 +499,25 @@ strong {
 
 .message-line-grouped {
   padding-top: 0;
+}
+
+.text-mode .message-line:not(.message-line-grouped) {
+  margin-top: 0;
+}
+
+.plain-text-message {
+  font-size: 0.9rem;
+  padding: 2px 0;
+}
+
+.plain-text-timestamp {
+  color: var(--muted);
+  margin-right: 6px;
+}
+
+.plain-text-sender {
+  font-weight: 700;
+  margin-right: 6px;
 }
 
 .message-main {
@@ -1300,6 +1348,17 @@ strong {
   pointer-events: auto;
 }
 
+@media (hover: none) {
+  .message-actions {
+    grid-column: 2;
+    grid-row: 3;
+    opacity: 1;
+    pointer-events: auto;
+    justify-self: start;
+    flex-wrap: wrap;
+  }
+}
+
 .message-inline-action {
   border: 1px solid var(--border);
   background: var(--panel);
@@ -1721,21 +1780,6 @@ strong {
   width: 100%;
 }
 
-.composer-input-tools {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-}
-
-.text-mode-toggle-button {
-  min-width: 96px;
-  padding: 3px 8px;
-  font-size: 0.75rem;
-  line-height: 1.25;
-  text-align: center;
-  white-space: nowrap;
-}
-
 /* Message reactions */
 .message-reactions {
   grid-column: 2 / -1;
@@ -1956,11 +2000,6 @@ strong {
   transition: none !important;
 }
 
-.low-resource-mode .avatar-square,
-.low-resource-mode .avatar-image,
-.low-resource-mode .avatar-fallback,
-.low-resource-mode .room-avatar,
-.low-resource-mode [class*="avatar"],
 .low-resource-mode [class*="embed"],
 .low-resource-mode [class*="preview"],
 .low-resource-mode [class*="typing"] {

@@ -11,6 +11,10 @@ interface ConversationSidebarProps {
     user?: User;
     theme: string;
     onThemeChange: (theme: string) => void;
+    plainText: boolean;
+    onPlainTextChange: (value: boolean) => void;
+    lowResourceMode: boolean;
+    onLowResourceModeChange: (value: boolean) => void;
     accountMenuOpen: boolean;
     onToggleAccountMenu: () => void;
     onEditProfile: () => void;
@@ -43,7 +47,8 @@ interface ConversationSidebarProps {
 }
 
 export function ConversationSidebar({
-    user, theme, onThemeChange, accountMenuOpen, onToggleAccountMenu, onEditProfile, onOpenSessions, onLogout,
+    user, theme, onThemeChange, plainText, onPlainTextChange, lowResourceMode, onLowResourceModeChange,
+    accountMenuOpen, onToggleAccountMenu, onEditProfile, onOpenSessions, onLogout,
     onToggleMode, unreadMentionCount, rooms, activeRoom, onOpenRoom, onRoomContextMenu,
     onRoomTooltip, onOpenRoomOverlay, sidebarMode, threadsLoading, roomThreads, activeThreadId,
     onOpenRoomThread, canDeleteRoomThread, newThreadTitle, onNewThreadTitleChange,
@@ -110,6 +115,20 @@ export function ConversationSidebar({
                                   <option value="deep-forest">Deep Forest</option>
                               </select>
                           </label>
+
+                          <fieldset className="display-preferences">
+                              <legend>Display</legend>
+                              <label className="display-preference">
+                                  <input type="checkbox" checked={plainText}
+                                      onChange={(event) => onPlainTextChange(event.target.checked)} />
+                                  <span><strong>Text mode</strong><small>Show messages as plain text</small></span>
+                              </label>
+                              <label className="display-preference">
+                                  <input type="checkbox" checked={lowResourceMode}
+                                      onChange={(event) => onLowResourceModeChange(event.target.checked)} />
+                                  <span><strong>Low resource mode</strong><small>Reduce visual effects and media</small></span>
+                              </label>
+                          </fieldset>
 
                           <button
                               className="button"
