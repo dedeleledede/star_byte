@@ -30,7 +30,8 @@ test("message search filters accessible messages and opens older results", async
       body: "#launch see https://example.com @bobby /api/uploads/images/123e4567-e89b-12d3-a456-426614174000.png" });
     app.db.createMessage({ threadId: hidden.id, userId: bob.user.id, body: "secret launch" });
     const dm = app.db.createMessage({ threadId: whisper.id, userId: bob.user.id, body: "private launch" });
-    for (let i = 0; i < 55; i++) app.db.createMessage({ threadId: thread.id, userId: bob.user.id, body: `later ${i}` });
+    const later = [];
+    for (let i = 0; i < 55; i++) later.push(app.db.createMessage({ threadId: thread.id, userId: bob.user.id, body: `later ${i}` }));
     const headers = { authorization: `Bearer ${alice.token}` };
     const roomSearch = `/api/messages/search?roomId=${room.id}`;
     const search = await app.inject({ method: "GET", headers,
@@ -60,7 +61,8 @@ test("message search filters accessible messages and opens older results", async
     assert.equal(privateSearch.statusCode, 403);
     const older = await app.inject({ method: "GET", headers, url: `/api/threads/${thread.id}/messages?through=${first.id}` });
     assert.equal(older.statusCode, 200, older.body);
-    assert.equal(older.json().messages.at(-1).id, first.id);
+    assert.deepEqual(older.json().messages.map((message: { id: string }) => message.id),
+      [first.id, ...later.map((message) => message.id)]);
     const denied = await app.inject({ method: "GET", headers, url: `/api/threads/${hidden.id}/messages?through=${first.id}` });
     assert.equal(denied.statusCode, 403);
     const invalid = await app.inject({ method: "GET", headers, url: `${roomSearch}&after=2026-02-30` });

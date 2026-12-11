@@ -89,6 +89,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const searchInputRef = useRef<HTMLInputElement | null>(null);
     const messagesRef = useRef<HTMLElement | null>(null);
     const messageRefs = useRef<Record<string, HTMLElement | null>>({});
+    const scrolledSearchTargetRef = useRef<typeof searchTarget>(null);
     const stickToBottomRef = useRef(true);
 
     const meQuery = useQuery({queryKey: ["me"], queryFn: fetchMe});
@@ -312,7 +313,13 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     }, [messagesQuery.data, activeThread?.id]);
 
     useEffect(() => {
+        if (!searchTarget) {
+            scrolledSearchTargetRef.current = null;
+            return;
+        }
         if (searchTarget?.threadId !== activeThread?.id || !messagesQuery.data?.some((message) => message.id === searchTarget.messageId)) return;
+        if (scrolledSearchTargetRef.current === searchTarget) return;
+        scrolledSearchTargetRef.current = searchTarget;
         requestAnimationFrame(() => messageRefs.current[searchTarget.messageId]?.scrollIntoView({ block: "center" }));
     }, [searchTarget, activeThread?.id, messagesQuery.data]);
 
