@@ -51,6 +51,18 @@ test("saved messages are private, access checked, and removed with the message",
     const aliceList = await app.inject({ method: "GET", url: "/api/saved-messages", headers: headers(alice.token) });
     assert.deepEqual(aliceList.json().messages, []);
 
+    const whisper = app.db.createWhisper({ creatorId: alice.user.id, targetUserId: bob.user.id });
+    const whisperMessage = app.db.createMessage({ threadId: whisper.id, userId: alice.user.id, body: "Private note" });
+    const whisperUrl = `/api/threads/${whisper.id}/messages/${whisperMessage.id}/save`;
+    const savedWhisper = await app.inject({ method: "POST", url: whisperUrl, headers: headers(bob.token) });
+    assert.equal(savedWhisper.statusCode, 200, savedWhisper.body);
+    const acrossThreads = await app.inject({ method: "GET", url: "/api/saved-messages", headers: headers(bob.token) });
+    assert.equal(acrossThreads.json().messages.length, 2);
+    assert.equal(acrossThreads.json().messages.find((item: { id: string }) => item.id === whisperMessage.id)?.threadKind, "whisper");
+    const outsiderList = await app.inject({ method: "GET", url: "/api/saved-messages", headers: headers(outsider.token) });
+    assert.deepEqual(outsiderList.json().messages, []);
+    await app.inject({ method: "DELETE", url: whisperUrl, headers: headers(bob.token) });
+
     app.db.updateMessage({ messageId: message.id, body: "Updated note" });
     const updated = await app.inject({ method: "GET", url: "/api/saved-messages", headers: headers(bob.token) });
     assert.equal(updated.json().messages[0].body, "Updated note");

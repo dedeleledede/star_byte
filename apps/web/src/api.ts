@@ -81,6 +81,10 @@ export interface SearchMessage extends Message {
   roomName: string | null;
 }
 
+export interface SavedMessage extends SearchMessage {
+  savedAt: string;
+}
+
 export interface MessageSearchFilters {
   q?: string;
   userId?: string;
@@ -473,6 +477,22 @@ export function deleteMessage(threadId: string, messageId: string) {
 
 export function fetchPinnedMessages(threadId: string) {
   return request<{ pins: PinnedMessage[] }>(`/api/threads/${encodeURIComponent(threadId)}/pins`);
+}
+
+export function fetchSavedMessages() {
+  return request<{ messages: SavedMessage[] }>("/api/saved-messages");
+}
+
+export function saveMessage(threadId: string, messageId: string) {
+  return request<{ ok: true }>(`/api/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/save`, {
+    method: "POST"
+  });
+}
+
+export function unsaveMessage(threadId: string, messageId: string) {
+  return request<{ ok: true }>(`/api/threads/${encodeURIComponent(threadId)}/messages/${encodeURIComponent(messageId)}/save`, {
+    method: "DELETE"
+  });
 }
 
 export function pinMessage(threadId: string, messageId: string) {

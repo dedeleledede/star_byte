@@ -41,6 +41,7 @@ import { useMessageSearch } from "./hooks/useMessageSearch";
 import { useMessageEditing } from "./hooks/useMessageEditing";
 import { useMessageComposerActions } from "./hooks/useMessageComposerActions";
 import { useMessageInteractions } from "./hooks/useMessageInteractions";
+import { useSavedMessages } from "./hooks/useSavedMessages";
 import { PwaPrompt } from "./components/PwaPrompt";
 import { ProfileScreen } from "./components/ProfileScreen";
 import { ConversationSidebar } from "./components/ConversationSidebar";
@@ -54,6 +55,7 @@ import { LowResourceContext } from "./components/Avatars";
 import { MessageComposer } from "./components/MessageComposer";
 import { EmojiPicker } from "./components/EmojiPicker";
 import { PinnedMessagesPanel } from "./components/PinnedMessagesPanel";
+import { SavedMessagesPanel } from "./components/SavedMessagesPanel";
 import { SessionsScreen } from "./components/SessionsScreen";
 import { RoomIconPanel, RoomJoinPanel, RoomPassPanel, UserProfilePanel } from "./components/RoomPanels";
 
@@ -66,6 +68,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const [lowResourceMode, setLowResourceMode] = useState(() => localStorage.getItem("starbyte.lowResourceMode") === "true");
     const [plainText, setPlainText] = useState(() => localStorage.getItem("starbyte.plainText") === "true");
     const [pinnedPanelOpen, setPinnedPanelOpen] = useState(false);
+    const [savedPanelOpen, setSavedPanelOpen] = useState(false);
     const [emojiPickerOpen, setEmojiPickerOpen] = useState(false);
     const [reactionPicker, setReactionPicker] = useState<{ messageId: string; anchor: HTMLButtonElement } | null>(null);
 
@@ -94,6 +97,8 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
     const stickToBottomRef = useRef(true);
 
     const meQuery = useQuery({queryKey: ["me"], queryFn: fetchMe});
+    const { savedMessagesQuery, savedMessageIds, saveMutation, unsaveMutation, toggleSavedMessage } =
+        useSavedMessages(meQuery.data?.user.id);
     const {
         profileDisplayName, setProfileDisplayName,
         profileAvatarUrl, setProfileAvatarUrl,
@@ -610,6 +615,11 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
         openMessageSearch(activeThread, activeRoom);
     }
 
+    function openSavedMessages() {
+        setSavedPanelOpen(true);
+        void savedMessagesQuery.refetch();
+    }
+
     function openUserProfileFromId(userId: string) {
         const user = usersById.get(userId);
         if (!user) return;
@@ -716,6 +726,8 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                 onToggleAccountMenu={() => setAccountMenuOpen((value) => !value)}
                 onEditProfile={() => { setScreen("profile"); setAccountMenuOpen(false); }}
                 onOpenSessions={() => { setScreen("sessions"); setAccountMenuOpen(false); }}
+                onOpenSavedMessages={() => { openSavedMessages(); setAccountMenuOpen(false); }}
+                savedMessageCount={(savedMessagesQuery.data ?? []).length}
                 onLogout={() => { setAccountMenuOpen(false); logout(); }}
                 onToggleMode={() => { setScreen("thread"); setSidebarMode((value) => value === "threads" ? "whispers" : "threads"); }}
                 unreadMentionCount={unreadMentionCount}
@@ -823,6 +835,10 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                         type="button" onClick={() => setPinnedPanelOpen((value) => !value)}>
                                         Pinned ({(pinnedMessagesQuery.data ?? []).length})
                                     </button>
+                                    <button className={`button pinned-header-button ${savedPanelOpen ? "button-primary" : ""}`}
+                                        type="button" onClick={() => savedPanelOpen ? setSavedPanelOpen(false) : openSavedMessages()}>
+                                        Saved ({(savedMessagesQuery.data ?? []).length})
+                                    </button>
                                 </div>
                             </header>
 
@@ -851,6 +867,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                                 plainText={plainText}
                                 lowResourceMode={lowResourceMode}
                                 pinnedMessageIds={pinnedMessageIds}
+                                savedMessageIds={savedMessageIds}
                                 reactionCounts={reactionCounts}
                                 onToggleReaction={toggleReaction}
                                 onOpenReactionPicker={(messageId, anchor) => setReactionPicker({ messageId, anchor })}
@@ -939,6 +956,11 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                     onReply={() => startReplyingToMessage(messageContextMenu.message)}
                     canPin={canPin}
                     isPinned={pinnedMessageIds.has(messageContextMenu.message.id) || Boolean(messageContextMenu.message.pinnedAt)}
+                    isSaved={savedMessageIds.has(messageContextMenu.message.id)}
+                    onToggleSave={() => {
+                        toggleSavedMessage({ threadId: messageContextMenu.message.threadId, messageId: messageContextMenu.message.id });
+                        setMessageContextMenu(null);
+                    }}
                     onTogglePin={() => { togglePin(messageContextMenu.message.id); setMessageContextMenu(null); }}
                     onEdit={() => {
                         startEditingMessage(messageContextMenu.message);
@@ -1021,6 +1043,14 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                 currentUsername={meQuery.data?.user.username}
                 onJoinRoomPass={joinFromRoomPass}
                 validMentionUsernames={validMentionUsernames}
+            />}
+            {savedPanelOpen && <SavedMessagesPanel
+                messages={savedMessagesQuery.data ?? []}
+                loading={savedMessagesQuery.isLoading}
+                error={(savedMessagesQuery.error || saveMutation.error || unsaveMutation.error) as Error | null}
+                onClose={() => setSavedPanelOpen(false)}
+                onJump={(message) => { openSearchResult(message); setSavedPanelOpen(false); }}
+                onRemove={(message) => unsaveMutation.mutate({ threadId: message.threadId, messageId: message.id })}
             />}
             <EmojiPicker isOpen={emojiPickerOpen} onClose={() => setEmojiPickerOpen(false)}
                 onEmojiSelect={insertEmoji} anchorElement={emojiButtonRef.current} />

@@ -19,6 +19,8 @@ interface ConversationSidebarProps {
     onToggleAccountMenu: () => void;
     onEditProfile: () => void;
     onOpenSessions: () => void;
+    onOpenSavedMessages: () => void;
+    savedMessageCount: number;
     onLogout: () => void;
     onToggleMode: () => void;
     unreadMentionCount: number;
@@ -48,7 +50,8 @@ interface ConversationSidebarProps {
 
 export function ConversationSidebar({
     user, theme, onThemeChange, plainText, onPlainTextChange, lowResourceMode, onLowResourceModeChange,
-    accountMenuOpen, onToggleAccountMenu, onEditProfile, onOpenSessions, onLogout,
+    accountMenuOpen, onToggleAccountMenu, onEditProfile, onOpenSessions, onOpenSavedMessages,
+    savedMessageCount, onLogout,
     onToggleMode, unreadMentionCount, rooms, activeRoom, onOpenRoom, onRoomContextMenu,
     onRoomTooltip, onOpenRoomOverlay, sidebarMode, threadsLoading, roomThreads, activeThreadId,
     onOpenRoomThread, canDeleteRoomThread, newThreadTitle, onNewThreadTitleChange,
@@ -142,6 +145,10 @@ export function ConversationSidebar({
 
                           <button className="button" type="button" onClick={onOpenSessions}>
                               Sessions &amp; Devices
+                          </button>
+
+                          <button className="button" type="button" onClick={onOpenSavedMessages}>
+                              Saved messages ({savedMessageCount})
                           </button>
 
                           {IS_TAURI && <DesktopUpdater />}

@@ -33,6 +33,7 @@ interface MessageTimelineProps {
     plainText: boolean;
     lowResourceMode: boolean;
     pinnedMessageIds: ReadonlySet<string>;
+    savedMessageIds: ReadonlySet<string>;
     reactionCounts: (messageId: string) => { emoji: string; count: number; hasMine: boolean }[];
     onToggleReaction: (messageId: string, emoji: string) => void;
     onOpenReactionPicker: (messageId: string, anchor: HTMLButtonElement) => void;
@@ -44,7 +45,7 @@ export function MessageTimeline({
     onSaveEdit, onCancelEdit, onScrollToMessage, onContextMenu,
     onOpenMoreMenu, openMenuMessageId,
     onChatIdentityClick, onAuthorMouseUp, validMentionUsernames, onJoinRoomPass,
-    plainText, lowResourceMode, pinnedMessageIds,
+    plainText, lowResourceMode, pinnedMessageIds, savedMessageIds,
     reactionCounts, onToggleReaction, onOpenReactionPicker
 }: MessageTimelineProps) {
     const messagesById = new Map(messages.map((message) => [message.id, message]));
@@ -56,6 +57,7 @@ export function MessageTimeline({
                 const isEditing = editingMessageId === message.id;
                 const repliedTo = message.replyToMessageId ? messagesById.get(message.replyToMessageId) : null;
                 const isPinned = pinnedMessageIds.has(message.id) || Boolean(message.pinnedAt);
+                const isSaved = savedMessageIds.has(message.id);
                 const reactions = reactionCounts(message.id);
 
                 const content = isEditing ? (
@@ -99,6 +101,7 @@ export function MessageTimeline({
                             </button>
                         )}
                         {isPinned && <span className="pinned-badge pinned-badge-inline">Pinned</span>}
+                        {isSaved && <span className="pinned-badge pinned-badge-inline saved-badge">Saved</span>}
                         {plainText ? <PlainTextRenderer content={message.body} sender={message.displayName}
                             timestamp={new Date(message.createdAt).toLocaleTimeString()} /> :
                             <span>{renderMessageBody(message.body, currentUser?.username, onJoinRoomPass, validMentionUsernames)}</span>}

@@ -74,7 +74,7 @@ export interface SearchMessageRecord extends MessageRecord {
   roomName: string | null;
 }
 
-export interface SavedMessageRecord extends SearchMessageRecord {
+export interface SavedMessageRecord extends Omit<SearchMessageRecord, "pinnedAt" | "pinnedByUserId"> {
   savedAt: string;
 }
 
