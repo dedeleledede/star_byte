@@ -239,6 +239,7 @@ export class DatabaseService {
       );
 
       CREATE INDEX IF NOT EXISTS idx_saved_messages_user_id ON saved_messages(user_id, saved_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_saved_messages_message_id ON saved_messages(message_id);
 
       CREATE TABLE IF NOT EXISTS rooms (
        id TEXT PRIMARY KEY,

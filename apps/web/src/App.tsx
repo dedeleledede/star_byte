@@ -958,7 +958,16 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                     isPinned={pinnedMessageIds.has(messageContextMenu.message.id) || Boolean(messageContextMenu.message.pinnedAt)}
                     isSaved={savedMessageIds.has(messageContextMenu.message.id)}
                     onToggleSave={() => {
-                        toggleSavedMessage({ threadId: messageContextMenu.message.threadId, messageId: messageContextMenu.message.id });
+                        if (!activeThread) return;
+                        const saved = savedMessagesQuery.data?.find((item) => item.id === messageContextMenu.message.id);
+                        toggleSavedMessage(saved ?? {
+                            ...messageContextMenu.message,
+                            threadTitle: activeThread.title,
+                            threadKind: activeThread.kind,
+                            roomId: activeThread.roomId,
+                            roomName: activeThread.roomId === activeRoom?.id ? activeRoom.name : null,
+                            savedAt: new Date().toISOString()
+                        });
                         setMessageContextMenu(null);
                     }}
                     onTogglePin={() => { togglePin(messageContextMenu.message.id); setMessageContextMenu(null); }}
@@ -1050,7 +1059,7 @@ function ThreadShell({ onLogout, theme, onThemeChange }: { onLogout: () => void;
                 error={(savedMessagesQuery.error || saveMutation.error || unsaveMutation.error) as Error | null}
                 onClose={() => setSavedPanelOpen(false)}
                 onJump={(message) => { openSearchResult(message); setSavedPanelOpen(false); }}
-                onRemove={(message) => unsaveMutation.mutate({ threadId: message.threadId, messageId: message.id })}
+                onRemove={(message) => unsaveMutation.mutate(message)}
             />}
             <EmojiPicker isOpen={emojiPickerOpen} onClose={() => setEmojiPickerOpen(false)}
                 onEmojiSelect={insertEmoji} anchorElement={emojiButtonRef.current} />
