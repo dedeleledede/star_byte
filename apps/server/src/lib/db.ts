@@ -946,15 +946,25 @@ export class DatabaseService {
     const target = this.getMessageById(messageId);
     if (!target || target.threadId !== threadId) return null;
     return this.db.prepare(`
+      WITH older AS (
+        SELECT rowid FROM messages
+        WHERE thread_id = @threadId AND deleted_at IS NULL
+          AND (created_at < @createdAt OR (created_at = @createdAt AND rowid <= (SELECT rowid FROM messages WHERE id = @messageId)))
+        ORDER BY created_at DESC, rowid DESC LIMIT 50
+      )
       SELECT m.id, m.thread_id as threadId, m.user_id as userId,
         u.username, u.display_name as displayName, u.avatar_url as avatarUrl,
         m.body, m.reply_to_message_id as replyToMessageId,
-        m.edited_at as editedAt, m.created_at as createdAt
+        m.edited_at as editedAt, m.created_at as createdAt,
+        pm.pinned_at as pinnedAt, pm.pinned_by_user_id as pinnedByUserId
       FROM messages m JOIN users u ON u.id = m.user_id
-      WHERE m.thread_id = ? AND m.deleted_at IS NULL
-        AND (m.created_at < ? OR (m.created_at = ? AND m.rowid <= (SELECT rowid FROM messages WHERE id = ?)))
-      ORDER BY m.created_at DESC, m.rowid DESC LIMIT 50
-    `).all(threadId, target.createdAt, target.createdAt, messageId) as MessageRecord[];
+      LEFT JOIN pinned_messages pm ON pm.message_id = m.id
+      WHERE m.thread_id = @threadId AND m.deleted_at IS NULL
+        AND (m.rowid IN (SELECT rowid FROM older)
+          OR m.created_at > @createdAt
+          OR (m.created_at = @createdAt AND m.rowid > (SELECT rowid FROM messages WHERE id = @messageId)))
+      ORDER BY m.created_at DESC, m.rowid DESC
+    `).all({ threadId, createdAt: target.createdAt, messageId }) as MessageRecord[];
   }
 
   searchMessages(viewerId: string, filters: MessageSearchFilters) {
