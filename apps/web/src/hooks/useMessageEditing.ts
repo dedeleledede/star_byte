@@ -1,6 +1,6 @@
 import { useEffect, useState, type RefObject } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { deleteMessage, updateMessage, type Message, type Thread } from "../api";
+import { deleteMessage, updateMessage, type Message, type SavedMessage, type Thread } from "../api";
 
 export function useMessageEditing(
     activeThread: Thread | null,
@@ -35,6 +35,11 @@ export function useMessageEditing(
                 const list = current ?? [];
                 return list.map((item) => item.id === data.message.id ? data.message : item);
             });
+            queryClient.setQueriesData<SavedMessage[]>({ queryKey: ["saved-messages"] }, (current) =>
+                current?.some((item) => item.id === data.message.id)
+                    ? current.map((item) => item.id === data.message.id
+                        ? { ...item, body: data.message.body, editedAt: data.message.editedAt } : item)
+                    : current);
             await queryClient.invalidateQueries({ queryKey: ["messages", variables.threadId] });
         }
     });
@@ -55,6 +60,10 @@ export function useMessageEditing(
                 cancelEditingMessage();
             }
             onDeleted(variables.messageId);
+            queryClient.setQueriesData<SavedMessage[]>({ queryKey: ["saved-messages"] }, (current) =>
+                current?.some((item) => item.id === variables.messageId)
+                    ? current.filter((item) => item.id !== variables.messageId)
+                    : current);
             await queryClient.invalidateQueries({ queryKey: ["messages", variables.threadId] });
         }
     });

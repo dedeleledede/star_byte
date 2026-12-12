@@ -74,6 +74,10 @@ export interface SearchMessageRecord extends MessageRecord {
   roomName: string | null;
 }
 
+export interface SavedMessageRecord extends Omit<SearchMessageRecord, "pinnedAt" | "pinnedByUserId"> {
+  savedAt: string;
+}
+
 export interface MessageSearchFilters {
   query?: string;
   userId?: string;
@@ -224,6 +228,18 @@ export class DatabaseService {
       );
 
       CREATE INDEX IF NOT EXISTS idx_pinned_messages_thread_id ON pinned_messages(thread_id, pinned_at DESC);
+
+      CREATE TABLE IF NOT EXISTS saved_messages (
+        user_id TEXT NOT NULL,
+        message_id TEXT NOT NULL,
+        saved_at TEXT NOT NULL,
+        PRIMARY KEY (user_id, message_id),
+        FOREIGN KEY (user_id) REFERENCES users(id) ON DELETE CASCADE,
+        FOREIGN KEY (message_id) REFERENCES messages(id) ON DELETE CASCADE
+      );
+
+      CREATE INDEX IF NOT EXISTS idx_saved_messages_user_id ON saved_messages(user_id, saved_at DESC);
+      CREATE INDEX IF NOT EXISTS idx_saved_messages_message_id ON saved_messages(message_id);
 
       CREATE TABLE IF NOT EXISTS rooms (
        id TEXT PRIMARY KEY,
@@ -712,6 +728,7 @@ export class DatabaseService {
   }
 
   deleteMessage(messageId: string) {
+    this.db.prepare("DELETE FROM saved_messages WHERE message_id = ?").run(messageId);
     this.db.prepare(`
       DELETE FROM pinned_messages
       WHERE message_id = ?
@@ -722,6 +739,42 @@ export class DatabaseService {
     SET deleted_at = ?
     WHERE id = ? AND deleted_at IS NULL
   `).run(new Date().toISOString(), messageId);
+  }
+
+  saveMessage(userId: string, messageId: string) {
+    this.db.prepare(`
+      INSERT OR IGNORE INTO saved_messages (user_id, message_id, saved_at)
+      VALUES (?, ?, ?)
+    `).run(userId, messageId, new Date().toISOString());
+  }
+
+  unsaveMessage(userId: string, messageId: string) {
+    this.db.prepare("DELETE FROM saved_messages WHERE user_id = ? AND message_id = ?")
+      .run(userId, messageId);
+  }
+
+  listSavedMessages(userId: string) {
+    return this.db.prepare(`
+      SELECT m.id, m.thread_id as threadId, m.user_id as userId,
+        author.username, author.display_name as displayName, author.avatar_url as avatarUrl,
+        m.body, m.reply_to_message_id as replyToMessageId,
+        m.edited_at as editedAt, m.created_at as createdAt,
+        t.title as threadTitle, t.kind as threadKind, t.room_id as roomId,
+        r.name as roomName, sm.saved_at as savedAt
+      FROM saved_messages sm
+      JOIN messages m ON m.id = sm.message_id
+      JOIN users author ON author.id = m.user_id
+      JOIN threads t ON t.id = m.thread_id
+      LEFT JOIN rooms r ON r.id = t.room_id
+      WHERE sm.user_id = @userId AND m.deleted_at IS NULL
+        AND ((t.kind = 'text' AND t.room_id IS NOT NULL AND EXISTS
+          (SELECT 1 FROM room_members rm WHERE rm.room_id = t.room_id AND rm.user_id = @userId))
+          OR (t.kind = 'whisper' AND EXISTS
+          (SELECT 1 FROM thread_members tm WHERE tm.thread_id = t.id AND tm.user_id = @userId))
+          OR (t.kind = 'text' AND t.room_id IS NULL AND EXISTS
+          (SELECT 1 FROM thread_members tm WHERE tm.thread_id = t.id AND tm.user_id = @userId)))
+      ORDER BY sm.saved_at DESC, m.rowid DESC
+    `).all({ userId }) as SavedMessageRecord[];
   }
 
   deleteMentionNotificationsForMessage(messageId: string) {

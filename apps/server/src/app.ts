@@ -19,6 +19,7 @@ import { uploadRoutes } from "./routes/uploads.js";
 import { desktopUpdateRoutes } from "./routes/desktopUpdates.js";
 import { reactionRoutes } from "./routes/reactions.js";
 import { pinRoutes } from "./routes/pins.js";
+import { savedMessageRoutes } from "./routes/savedMessages.js";
 
 export async function buildApp() {
   const trustProxy = process.env.TRUST_PROXY === "true";
@@ -110,6 +111,7 @@ export async function buildApp() {
   await app.register(desktopUpdateRoutes, { prefix: "/api" });
   await app.register(reactionRoutes, { prefix: "/api" });
   await app.register(pinRoutes, { prefix: "/api" });
+  await app.register(savedMessageRoutes, { prefix: "/api" });
 
 
   app.addHook("onClose", async () => {

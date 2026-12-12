@@ -510,6 +510,10 @@ strong {
   gap: 8px;
 }
 
+.chat-header {
+  flex-wrap: wrap;
+}
+
 .chat-header-copy { min-width: 0; }
 .chat-header-copy h2 { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .search-compact-button { display: none; }
@@ -2062,6 +2066,8 @@ strong {
 .thread-header-actions {
   display: flex;
   align-items: center;
+  justify-content: flex-end;
+  flex-wrap: wrap;
   gap: 8px;
   flex: 0 0 auto;
 }
@@ -2092,6 +2098,12 @@ strong {
 
 .pinned-badge-inline {
   margin-bottom: 2px;
+}
+
+.saved-badge {
+  border-color: var(--border-strong);
+  background: var(--panel-2);
+  color: var(--text);
 }
 
 .pinned-panel {

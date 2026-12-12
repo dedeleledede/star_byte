@@ -48,10 +48,12 @@ interface MessageContextMenuProps {
     canPin: boolean;
     isPinned: boolean;
     onTogglePin: () => void;
+    isSaved: boolean;
+    onToggleSave: () => void;
     onClose: () => void;
 }
 
-export function MessageContextMenu({ menu, currentUserId, onReply, onEdit, onDelete, canPin, isPinned, onTogglePin, onClose }: MessageContextMenuProps) {
+export function MessageContextMenu({ menu, currentUserId, onReply, onEdit, onDelete, canPin, isPinned, onTogglePin, isSaved, onToggleSave, onClose }: MessageContextMenuProps) {
     const menuRef = useRef<HTMLDivElement>(null);
 
     useLayoutEffect(() => {
@@ -80,6 +82,9 @@ export function MessageContextMenu({ menu, currentUserId, onReply, onEdit, onDel
                 items[nextIndex]?.focus();
             }}>
             <button type="button" role="menuitem" className="context-menu-item" onClick={onReply} autoFocus>Reply</button>
+            <button type="button" role="menuitem" className="context-menu-item" onClick={onToggleSave}>
+                {isSaved ? "Remove from Saved" : "Save Message"}
+            </button>
             {canPin && <button type="button" role="menuitem" className="context-menu-item" onClick={onTogglePin}>
                 {isPinned ? "Unpin Message" : "Pin Message"}
             </button>}
