@@ -365,6 +365,78 @@ strong {
   border-top: 1px solid var(--border);
 }
 
+.display-preferences {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+  padding: 8px 0;
+  border-top: 1px solid var(--border);
+  border-bottom: 1px solid var(--border);
+}
+
+.display-preferences-title {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+}
+
+.display-preference {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 6px;
+  width: 100%;
+  min-width: 0;
+  padding: 6px 8px;
+  border: 1px solid var(--border);
+  background: var(--button-bg);
+  color: var(--text);
+  cursor: pointer;
+  text-align: left;
+}
+
+.display-preference:hover {
+  background: var(--button-hover);
+  border-color: var(--border-strong);
+}
+
+.display-preference:focus-visible {
+  outline: 2px solid var(--input-focus);
+  outline-offset: 1px;
+}
+
+.display-preference[aria-pressed="true"] {
+  border-color: var(--accent);
+  box-shadow: inset 2px 0 0 var(--accent);
+}
+
+.display-preference-copy {
+  display: grid;
+  min-width: 0;
+}
+
+.display-preference-copy strong,
+.display-preference-copy small {
+  overflow-wrap: anywhere;
+}
+
+.display-preference-copy small {
+  color: var(--muted);
+}
+
+.display-preference-state {
+  color: var(--muted);
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+}
+
+.display-preference[aria-pressed="true"] .display-preference-state {
+  color: var(--text);
+}
+
 .desktop-updater {
   display: grid;
   gap: 8px;
@@ -470,6 +542,25 @@ strong {
 
 .message-line-grouped {
   padding-top: 0;
+}
+
+.text-mode .message-line:not(.message-line-grouped) {
+  margin-top: 0;
+}
+
+.plain-text-message {
+  font-size: 0.9rem;
+  padding: 2px 0;
+}
+
+.plain-text-timestamp {
+  color: var(--muted);
+  margin-right: 6px;
+}
+
+.plain-text-sender {
+  font-weight: 700;
+  margin-right: 6px;
 }
 
 .message-main {
@@ -1300,6 +1391,17 @@ strong {
   pointer-events: auto;
 }
 
+@media (hover: none) {
+  .message-actions {
+    grid-column: 2;
+    grid-row: 3;
+    opacity: 1;
+    pointer-events: auto;
+    justify-self: start;
+    flex-wrap: wrap;
+  }
+}
+
 .message-inline-action {
   border: 1px solid var(--border);
   background: var(--panel);
@@ -1721,31 +1823,16 @@ strong {
   width: 100%;
 }
 
-.composer-input-tools {
-  display: flex;
-  justify-content: flex-start;
-  align-items: center;
-}
-
-.text-mode-toggle-button {
-  min-width: 96px;
-  padding: 3px 8px;
-  font-size: 0.75rem;
-  line-height: 1.25;
-  text-align: center;
-  white-space: nowrap;
-}
-
 /* Message reactions */
 .message-reactions {
   grid-column: 2 / -1;
   grid-row: 2;
-  margin-top: 4px;
-  padding-top: 4px;
+  width: 100%;
+  min-width: 0;
+  margin-top: 6px;
+  padding-top: 6px;
   border-top: 1px solid var(--border);
-  padding-left: 0;
-  justify-self: start; /* Don't stretch to fill grid cell */
-  max-width: 100%;
+  justify-self: stretch;
 }
 
 .reaction-bar {
@@ -1760,10 +1847,11 @@ strong {
   display: inline-flex;
   align-items: center;
   gap: 4px;
-  padding: 2px 6px;
+  min-height: 26px;
+  padding: 3px 7px;
   border: 1px solid var(--border);
   background: var(--button-bg);
-  border-radius: 12px;
+  border-radius: 0;
   cursor: pointer;
   font-size: 12px;
   color: var(--text);
@@ -1780,9 +1868,9 @@ strong {
 }
 
 .reaction-button-active {
-  background: var(--accent);
+  background: var(--panel-3);
   border-color: var(--accent);
-  color: #08111a;
+  box-shadow: inset 2px 0 0 var(--accent);
 }
 
 .reaction-emoji {
@@ -1796,12 +1884,12 @@ strong {
 }
 
 .reaction-add-button {
-  width: 24px;
-  height: 24px;
-  min-width: 24px;
-  border: 1px dashed var(--border);
-  background: transparent;
-  border-radius: 12px;
+  width: 26px;
+  height: 26px;
+  min-width: 26px;
+  border: 1px solid var(--border);
+  background: var(--button-bg);
+  border-radius: 0;
   cursor: pointer;
   font-size: 14px;
   line-height: 1;
@@ -1813,33 +1901,13 @@ strong {
 }
 
 .reaction-add-button:hover {
-  background: var(--button-bg);
+  background: var(--button-hover);
   border-color: var(--border-strong);
-  border-style: solid;
   color: var(--text);
 }
 
 .reaction-add-button:active {
   background: var(--button-active);
-}
-
-/* Light theme adjustments for reaction button active state */
-:root[data-theme="light"] .reaction-button-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #08111a;
-}
-
-:root[data-theme="dracula"] .reaction-button-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #1e1f29;
-}
-
-:root[data-theme="deep-forest"] .reaction-button-active {
-  background: var(--accent);
-  border-color: var(--accent);
-  color: #0a0f0a;
 }
 
 /* Session management */
@@ -1956,11 +2024,6 @@ strong {
   transition: none !important;
 }
 
-.low-resource-mode .avatar-square,
-.low-resource-mode .avatar-image,
-.low-resource-mode .avatar-fallback,
-.low-resource-mode .room-avatar,
-.low-resource-mode [class*="avatar"],
 .low-resource-mode [class*="embed"],
 .low-resource-mode [class*="preview"],
 .low-resource-mode [class*="typing"] {

@@ -11,6 +11,10 @@ interface ConversationSidebarProps {
     user?: User;
     theme: string;
     onThemeChange: (theme: string) => void;
+    plainText: boolean;
+    onPlainTextChange: (value: boolean) => void;
+    lowResourceMode: boolean;
+    onLowResourceModeChange: (value: boolean) => void;
     accountMenuOpen: boolean;
     onToggleAccountMenu: () => void;
     onEditProfile: () => void;
@@ -43,7 +47,8 @@ interface ConversationSidebarProps {
 }
 
 export function ConversationSidebar({
-    user, theme, onThemeChange, accountMenuOpen, onToggleAccountMenu, onEditProfile, onOpenSessions, onLogout,
+    user, theme, onThemeChange, plainText, onPlainTextChange, lowResourceMode, onLowResourceModeChange,
+    accountMenuOpen, onToggleAccountMenu, onEditProfile, onOpenSessions, onLogout,
     onToggleMode, unreadMentionCount, rooms, activeRoom, onOpenRoom, onRoomContextMenu,
     onRoomTooltip, onOpenRoomOverlay, sidebarMode, threadsLoading, roomThreads, activeThreadId,
     onOpenRoomThread, canDeleteRoomThread, newThreadTitle, onNewThreadTitleChange,
@@ -110,6 +115,20 @@ export function ConversationSidebar({
                                   <option value="deep-forest">Deep Forest</option>
                               </select>
                           </label>
+
+                          <div className="display-preferences" role="group" aria-label="Display preferences">
+                              <span className="display-preferences-title">Display</span>
+                              <button type="button" className="display-preference" aria-pressed={plainText}
+                                  onClick={() => onPlainTextChange(!plainText)}>
+                                  <span className="display-preference-copy"><strong>Text mode</strong><small>Plain message layout</small></span>
+                                  <span className="display-preference-state">{plainText ? "On" : "Off"}</span>
+                              </button>
+                              <button type="button" className="display-preference" aria-pressed={lowResourceMode}
+                                  onClick={() => onLowResourceModeChange(!lowResourceMode)}>
+                                  <span className="display-preference-copy"><strong>Low resource</strong><small>Less media and motion</small></span>
+                                  <span className="display-preference-state">{lowResourceMode ? "On" : "Off"}</span>
+                              </button>
+                          </div>
 
                           <button
                               className="button"

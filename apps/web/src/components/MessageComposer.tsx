@@ -25,10 +25,6 @@ interface MessageComposerProps {
     onCancelUpload: () => void;
     emojiButtonRef: RefObject<HTMLButtonElement | null>;
     onToggleEmojiPicker: () => void;
-    plainText: boolean;
-    onTogglePlainText: () => void;
-    lowResourceMode: boolean;
-    onToggleLowResourceMode: () => void;
 }
 
 export function MessageComposer({
@@ -36,8 +32,7 @@ export function MessageComposer({
     replyingToMessage, onCancelReply, mentionOpen, mentionSuggestions,
     selectedMentionIndex, setSelectedMentionIndex, onCloseMention, onInsertMention,
     uploading, uploadError, onUpload, uploadProgress, onCancelUpload,
-    emojiButtonRef, onToggleEmojiPicker, plainText, onTogglePlainText,
-    lowResourceMode, onToggleLowResourceMode
+    emojiButtonRef, onToggleEmojiPicker
 }: MessageComposerProps) {
     return (
         <form className="composer" onSubmit={onSend}>
@@ -71,13 +66,6 @@ export function MessageComposer({
                 }}
                 placeholder="Write a message"
             />
-            <div className="composer-input-tools">
-                <button type="button" className={`button text-mode-toggle-button ${plainText ? "button-primary" : ""}`}
-                    onClick={onTogglePlainText}>{plainText ? "Modo Normal" : "Modo Texto"}</button>
-                <button type="button" className={`button low-resource-toggle-button ${lowResourceMode ? "button-primary" : ""}`}
-                    onClick={onToggleLowResourceMode}>{lowResourceMode ? "Modo Padrão" : "Baixo Recurso"}</button>
-            </div>
-
             {mentionOpen && mentionSuggestions.length > 0 && (
                 <div className="mention-picker">
                     {mentionSuggestions.map((member, index) => (

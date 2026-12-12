@@ -31,6 +31,7 @@ interface MessageTimelineProps {
     validMentionUsernames: ReadonlySet<string>;
     onJoinRoomPass: (roomPass: string) => void;
     plainText: boolean;
+    lowResourceMode: boolean;
     pinnedMessageIds: ReadonlySet<string>;
     canPin: boolean;
     pinPending: boolean;
@@ -45,7 +46,7 @@ export function MessageTimeline({
     currentUser, editingMessageId, editingDraft, onEditingDraftChange, isSavingEdit,
     onSaveEdit, onCancelEdit, onScrollToMessage, onReply, onEdit, onContextMenu,
     onChatIdentityClick, onAuthorMouseUp, validMentionUsernames, onJoinRoomPass,
-    plainText, pinnedMessageIds, canPin, pinPending, onTogglePin,
+    plainText, lowResourceMode, pinnedMessageIds, canPin, pinPending, onTogglePin,
     reactionCounts, onToggleReaction, onOpenReactionPicker
 }: MessageTimelineProps) {
     const messagesById = new Map(messages.map((message) => [message.id, message]));
@@ -53,11 +54,12 @@ export function MessageTimeline({
     return (
         <section className="messages" ref={messagesRef} onScroll={(event) => onScrollPosition(event.currentTarget)}>
             {messages.map((message, index) => {
-                const grouped = isGroupedWithPrevious(message, messages[index - 1]);
+                const grouped = !plainText && isGroupedWithPrevious(message, messages[index - 1]);
                 const isEditing = editingMessageId === message.id;
                 const repliedTo = message.replyToMessageId ? messagesById.get(message.replyToMessageId) : null;
                 const isOwnMessage = message.userId === currentUser?.id;
                 const isPinned = pinnedMessageIds.has(message.id) || Boolean(message.pinnedAt);
+                const reactions = reactionCounts(message.id);
 
                 const content = isEditing ? (
                     <div className="message-edit-inline">
@@ -103,7 +105,7 @@ export function MessageTimeline({
                         {plainText ? <PlainTextRenderer content={message.body} sender={message.displayName}
                             timestamp={new Date(message.createdAt).toLocaleTimeString()} /> :
                             <span>{renderMessageBody(message.body, currentUser?.username, onJoinRoomPass, validMentionUsernames)}</span>}
-                        {!plainText && extractUrls(message.body).map((url) => (
+                        {!plainText && !lowResourceMode && extractUrls(message.body).map((url) => (
                             UPLOADED_IMAGE_RE.test(url)
                                 ? <MessageAttachment key={url} url={url} />
                                 : <MessageEmbed key={url} url={url} onJoinRoomPass={onJoinRoomPass} />
@@ -116,6 +118,8 @@ export function MessageTimeline({
                 ) : (
                     <div className="message-actions">
                         <button type="button" className="message-inline-action" onClick={() => onReply(message)}>Reply</button>
+                        <button type="button" className="message-inline-action"
+                            onClick={(event) => onOpenReactionPicker(message.id, event.currentTarget)}>React</button>
                         {canPin && <button type="button" className="message-inline-action" disabled={pinPending}
                             onClick={() => onTogglePin(message.id)}>{isPinned ? "Unpin" : "Pin"}</button>}
                         {isOwnMessage && (
@@ -128,10 +132,12 @@ export function MessageTimeline({
                     <div className={grouped ? "message-text message-text-grouped" : "message-text"}>
                         <span className="message-prefix">&gt;</span>
                         <div className="stack message-content">{content}</div>
-                        {!isEditing && <div className="message-reactions"><div className="reaction-bar">
-                            {reactionCounts(message.id).map(({ emoji, count, hasMine }) =>
+                        {!isEditing && reactions.length > 0 && <div className="message-reactions"><div className="reaction-bar">
+                            {reactions.map(({ emoji, count, hasMine }) =>
                                 <button key={emoji} type="button" className={`reaction-button ${hasMine ? "reaction-button-active" : ""}`}
-                                    onClick={() => onToggleReaction(message.id, emoji)} title={`${count} reactions`}>
+                                    onClick={() => onToggleReaction(message.id, emoji)}
+                                    aria-label={`${emoji}: ${count} reaction${count === 1 ? "" : "s"}`}
+                                    aria-pressed={hasMine}>
                                     <span className="reaction-emoji">{emoji}</span><span className="reaction-count">{count}</span>
                                 </button>)}
                             <button type="button" className="reaction-add-button" aria-label="Add reaction"
@@ -156,7 +162,7 @@ export function MessageTimeline({
                             onContextMenu({ message, x: event.clientX, y: event.clientY });
                         }}
                     >
-                        {grouped ? messageText : (
+                        {plainText || grouped ? messageText : (
                             <div className="message-main">
                                 <button
                                     type="button"
