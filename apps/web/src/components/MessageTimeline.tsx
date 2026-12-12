@@ -23,9 +23,9 @@ interface MessageTimelineProps {
     onSaveEdit: () => void;
     onCancelEdit: () => void;
     onScrollToMessage: (messageId: string) => void;
-    onReply: (message: Message) => void;
-    onEdit: (message: Message) => void;
     onContextMenu: (menu: { message: Message; x: number; y: number }) => void;
+    onOpenMoreMenu: (menu: { message: Message; x: number; y: number; trigger: HTMLButtonElement }) => void;
+    openMenuMessageId: string | null;
     onChatIdentityClick: (userId: string, username: string, shiftKey: boolean) => void;
     onAuthorMouseUp: (event: ReactMouseEvent<HTMLElement>, userId: string, username: string) => void;
     validMentionUsernames: ReadonlySet<string>;
@@ -33,9 +33,6 @@ interface MessageTimelineProps {
     plainText: boolean;
     lowResourceMode: boolean;
     pinnedMessageIds: ReadonlySet<string>;
-    canPin: boolean;
-    pinPending: boolean;
-    onTogglePin: (messageId: string) => void;
     reactionCounts: (messageId: string) => { emoji: string; count: number; hasMine: boolean }[];
     onToggleReaction: (messageId: string, emoji: string) => void;
     onOpenReactionPicker: (messageId: string, anchor: HTMLButtonElement) => void;
@@ -44,9 +41,10 @@ interface MessageTimelineProps {
 export function MessageTimeline({
     messages, messagesRef, onScrollPosition, onMessageElement, searchTargetMessageId,
     currentUser, editingMessageId, editingDraft, onEditingDraftChange, isSavingEdit,
-    onSaveEdit, onCancelEdit, onScrollToMessage, onReply, onEdit, onContextMenu,
+    onSaveEdit, onCancelEdit, onScrollToMessage, onContextMenu,
+    onOpenMoreMenu, openMenuMessageId,
     onChatIdentityClick, onAuthorMouseUp, validMentionUsernames, onJoinRoomPass,
-    plainText, lowResourceMode, pinnedMessageIds, canPin, pinPending, onTogglePin,
+    plainText, lowResourceMode, pinnedMessageIds,
     reactionCounts, onToggleReaction, onOpenReactionPicker
 }: MessageTimelineProps) {
     const messagesById = new Map(messages.map((message) => [message.id, message]));
@@ -57,7 +55,6 @@ export function MessageTimeline({
                 const grouped = !plainText && isGroupedWithPrevious(message, messages[index - 1]);
                 const isEditing = editingMessageId === message.id;
                 const repliedTo = message.replyToMessageId ? messagesById.get(message.replyToMessageId) : null;
-                const isOwnMessage = message.userId === currentUser?.id;
                 const isPinned = pinnedMessageIds.has(message.id) || Boolean(message.pinnedAt);
                 const reactions = reactionCounts(message.id);
 
@@ -117,14 +114,16 @@ export function MessageTimeline({
                     <div className="message-actions-placeholder" />
                 ) : (
                     <div className="message-actions">
-                        <button type="button" className="message-inline-action" onClick={() => onReply(message)}>Reply</button>
                         <button type="button" className="message-inline-action"
                             onClick={(event) => onOpenReactionPicker(message.id, event.currentTarget)}>React</button>
-                        {canPin && <button type="button" className="message-inline-action" disabled={pinPending}
-                            onClick={() => onTogglePin(message.id)}>{isPinned ? "Unpin" : "Pin"}</button>}
-                        {isOwnMessage && (
-                            <button type="button" className="message-inline-action" onClick={() => onEdit(message)}>Edit</button>
-                        )}
+                        <button type="button" className="message-inline-action message-more-action"
+                            aria-label="More message options" aria-haspopup="menu"
+                            aria-expanded={openMenuMessageId === message.id}
+                            onClick={(event) => {
+                                event.stopPropagation();
+                                const rect = event.currentTarget.getBoundingClientRect();
+                                onOpenMoreMenu({ message, x: rect.left, y: rect.bottom + 4, trigger: event.currentTarget });
+                            }}>···</button>
                     </div>
                 );
 

@@ -1,3 +1,4 @@
+import { useLayoutEffect, useRef } from "react";
 import type { Message } from "../api";
 
 export interface RoomMenuState {
@@ -35,6 +36,7 @@ export interface MessageMenuState {
     message: Message;
     x: number;
     y: number;
+    trigger?: HTMLButtonElement;
 }
 
 interface MessageContextMenuProps {
@@ -46,19 +48,45 @@ interface MessageContextMenuProps {
     canPin: boolean;
     isPinned: boolean;
     onTogglePin: () => void;
+    onClose: () => void;
 }
 
-export function MessageContextMenu({ menu, currentUserId, onReply, onEdit, onDelete, canPin, isPinned, onTogglePin }: MessageContextMenuProps) {
+export function MessageContextMenu({ menu, currentUserId, onReply, onEdit, onDelete, canPin, isPinned, onTogglePin, onClose }: MessageContextMenuProps) {
+    const menuRef = useRef<HTMLDivElement>(null);
+
+    useLayoutEffect(() => {
+        const element = menuRef.current;
+        if (!element) return;
+        element.style.left = `${Math.max(8, Math.min(menu.x, window.innerWidth - element.offsetWidth - 8))}px`;
+        element.style.top = `${Math.max(8, Math.min(menu.y, window.innerHeight - element.offsetHeight - 8))}px`;
+    }, [menu]);
+
     return (
-        <div className="context-menu" style={{ left: menu.x, top: menu.y }}>
-            <button type="button" className="context-menu-item" onClick={onReply}>Reply</button>
-            {canPin && <button type="button" className="context-menu-item" onClick={onTogglePin}>
+        <div ref={menuRef} className="context-menu" role="menu" aria-label="Message options"
+            style={{ left: menu.x, top: menu.y }}
+            onKeyDown={(event) => {
+                event.stopPropagation();
+                if (event.key === "Escape") {
+                    onClose();
+                    menu.trigger?.focus();
+                    return;
+                }
+                if (!["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return;
+                event.preventDefault();
+                const items = Array.from(event.currentTarget.querySelectorAll<HTMLButtonElement>('[role="menuitem"]'));
+                const index = items.indexOf(document.activeElement as HTMLButtonElement);
+                const nextIndex = event.key === "Home" ? 0 : event.key === "End" ? items.length - 1
+                    : (index + (event.key === "ArrowDown" ? 1 : -1) + items.length) % items.length;
+                items[nextIndex]?.focus();
+            }}>
+            <button type="button" role="menuitem" className="context-menu-item" onClick={onReply} autoFocus>Reply</button>
+            {canPin && <button type="button" role="menuitem" className="context-menu-item" onClick={onTogglePin}>
                 {isPinned ? "Unpin Message" : "Pin Message"}
             </button>}
             {menu.message.userId === currentUserId && (
                 <>
-                    <button type="button" className="context-menu-item" onClick={onEdit}>Edit Message</button>
-                    <button type="button" className="context-menu-item context-menu-item-danger" onClick={onDelete}>Delete Message</button>
+                    <button type="button" role="menuitem" className="context-menu-item" onClick={onEdit}>Edit Message</button>
+                    <button type="button" role="menuitem" className="context-menu-item context-menu-item-danger" onClick={onDelete}>Delete Message</button>
                 </>
             )}
         </div>
