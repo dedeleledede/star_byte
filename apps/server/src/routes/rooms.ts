@@ -3,6 +3,14 @@ import { z } from "zod";
 import { emitToRoomMembers } from "../lib/realtime.js";
 const createRoomSchema = z.object({
     name: z.string().min(1).max(60),
+    description: z.string().max(500).optional(),
+});
+
+const onboardingSchema = z.object({
+    description: z.string().max(500).optional(),
+    rules: z.string().max(4000).optional(),
+    welcomeMessage: z.string().max(1000).optional(),
+    onboardingSteps: z.array(z.string().trim().min(1).max(200)).max(8).optional()
 });
 
 const joinRoomSchema = z.object({
@@ -69,6 +77,7 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
 
         const room = app.db.createRoom({
             name: parsed.data.name.trim(),
+            description: parsed.data.description?.trim(),
             slug: null,
             hostUserId: request.currentUser!.id,
         });
@@ -120,6 +129,10 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
 
         const added = app.db.addMemberToRoom(room.id, request.currentUser!.id, "member");
 
+        if (added && !room.description && !room.rules && !room.welcomeMessage && room.onboardingSteps.length === 0) {
+            app.db.completeRoomOnboarding(room.id, request.currentUser!.id);
+        }
+
         if (added) {
             emitToRoomMembers(app, room.id, "room.members.changed", {
                 roomId: room.id,
@@ -127,7 +140,7 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
             });
         }
 
-        return { room };
+        return { room: app.db.listRoomsForUser(request.currentUser!.id).find((item) => item.id === room.id)!, isNewMember: added };
     });
 
     app.post("/rooms/:roomId/pass", {
@@ -153,8 +166,9 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
     }, async (request, reply) => {
         const params = z.object({ roomId: z.string() }).safeParse(request.params);
         const body = z.object({
-            iconUrl: z.string().max(500).optional().nullable()
-        }).safeParse(request.body);
+            iconUrl: z.string().max(500).optional().nullable(),
+            ...onboardingSchema.shape
+        }).strict().refine((value) => Object.keys(value).length > 0).safeParse(request.body);
 
         if (!params.success || !body.success) {
             return reply.code(400).send({ error: "invalid payload" });
@@ -169,8 +183,28 @@ export const roomRoutes: FastifyPluginAsync = async (app) => {
             return reply.code(403).send({ error: "forbidden" });
         }
 
-        app.db.setRoomIcon(room.id, body.data.iconUrl || null);
+        if (body.data.iconUrl !== undefined) app.db.setRoomIcon(room.id, body.data.iconUrl || null);
+        app.db.updateRoomOnboarding(room.id, {
+            description: body.data.description?.trim(),
+            rules: body.data.rules?.trim(),
+            welcomeMessage: body.data.welcomeMessage?.trim(),
+            onboardingSteps: body.data.onboardingSteps
+        });
+        if (body.data.description !== undefined || body.data.rules !== undefined ||
+            body.data.welcomeMessage !== undefined || body.data.onboardingSteps !== undefined) {
+            emitToRoomMembers(app, room.id, "room.onboarding.updated", { roomId: room.id });
+        }
 
+        return { ok: true as const };
+    });
+
+    app.post("/rooms/:roomId/onboarding/complete", { preHandler: app.authenticate }, async (request, reply) => {
+        const params = z.object({ roomId: z.string().uuid() }).safeParse(request.params);
+        if (!params.success) return reply.code(400).send({ error: "invalid room id" });
+        if (!app.db.getRoomById(params.data.roomId)) return reply.code(404).send({ error: "room not found" });
+        if (!app.db.completeRoomOnboarding(params.data.roomId, request.currentUser!.id)) {
+            return reply.code(403).send({ error: "forbidden" });
+        }
         return { ok: true as const };
     });
 

@@ -987,6 +987,43 @@ strong {
   align-items: center;
 }
 
+.room-onboarding-panel {
+  width: min(600px, calc(100vw - 40px));
+  max-height: calc(100vh - 40px);
+  overflow-y: auto;
+}
+
+.onboarding-section {
+  display: grid;
+  gap: 5px;
+  padding: 9px;
+  border: 1px solid var(--border);
+  background: var(--panel-2);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.onboarding-section h3 {
+  font-size: 12px;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.onboarding-section ol {
+  margin: 0;
+  padding-left: 22px;
+}
+
+.onboarding-step-edit {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 6px;
+}
+
+.room-onboarding-panel textarea {
+  resize: vertical;
+}
+
 .search-overlay {
   width: min(720px, calc(100vw - 40px));
   max-height: calc(100vh - 40px);
